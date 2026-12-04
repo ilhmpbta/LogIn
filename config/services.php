@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'ingestion' => [
+        'token' => env('INGESTION_TOKEN'),
+    ],
+
+    'log_ingestion' => [
+        'tail_running' => env('LOG_TAIL_RUNNING', true),
+    ],
+
 ];
