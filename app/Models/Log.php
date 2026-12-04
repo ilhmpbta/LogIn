@@ -13,6 +13,7 @@ class Log extends Model
     public $incrementing = false;
 
     protected $fillable = [
+        'id',
         'timestamp',
         'source_server',
         'log_type',

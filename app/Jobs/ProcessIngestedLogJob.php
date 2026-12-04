@@ -15,8 +15,6 @@ class ProcessIngestedLogJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public string $queue = 'ingestion';
-
     public function __construct(
         public NormalizedLogDTO $log,
     ) {}
