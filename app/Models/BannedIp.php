@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
+ * @property CarbonInterface|null $banned_at
  * @property CarbonInterface|null $expires_at
  */
 class BannedIp extends Model

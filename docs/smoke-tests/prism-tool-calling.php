@@ -9,8 +9,7 @@
  * Purpose: verify Prism can invoke tools end-to-end against the actual
  * gateway. Prints the full response, toolCalls count, and finishReason.
  *
- * Automated Prism::fake() tests will land in Week 2 with AnalyzeIncidentJob,
- * where the ReAct loop context makes them meaningful.
+ * Automated Prism::fake() tests cover the ReAct loop without calling the gateway.
  *
  * Expected output when working:
  *   Tool calls count: 1
@@ -50,11 +49,13 @@ $calc = (new Tool)
     });
 
 echo "=== Sending request via Prism ===\n";
+$model = config('prism.providers.openai.model');
+
 echo 'URL: '.config('prism.providers.openai.url')."\n";
-echo "Model: qwen3:14b\n\n";
+echo "Model: {$model}\n\n";
 
 $response = Prism::text()
-    ->using(Provider::OpenAI, 'qwen3:14b')
+    ->using(Provider::OpenAI, $model)
     ->withPrompt('You MUST call the calc tool to compute 123 * 456. Do not answer directly. Call the tool first.')
     ->withTools([$calc])
     ->withMaxSteps(1)

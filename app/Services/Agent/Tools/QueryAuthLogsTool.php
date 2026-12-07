@@ -2,6 +2,8 @@
 
 namespace App\Services\Agent\Tools;
 
+use App\Models\Log;
+use Illuminate\Database\Eloquent\Collection;
 use Prism\Prism\Tool;
 
 class QueryAuthLogsTool extends Tool
@@ -11,15 +13,78 @@ class QueryAuthLogsTool extends Tool
         $this->as('query_auth_logs')
             ->for('Query authentication logs for a specific source IP within a time window.')
             ->withStringParameter('source_ip', 'IPv4 or IPv6 source IP address.')
-            ->withStringParameter('since', 'Time window, e.g. "5m", "1h".')
+            ->withStringParameter('since', 'Time window, e.g. "30s", "5m", or "1h".')
             ->using(function (string $source_ip, string $since): string {
+                if (filter_var($source_ip, FILTER_VALIDATE_IP) === false) {
+                    return (string) json_encode([
+                        'success' => false,
+                        'error' => 'Invalid IP format',
+                    ]);
+                }
+
+                $window = $this->parseSince($since);
+
+                if ($window === null) {
+                    return (string) json_encode([
+                        'success' => false,
+                        'error' => 'Invalid time window. Use a value like 30s, 5m, 1h, or 2d.',
+                    ]);
+                }
+
+                $from = now()->subSeconds($window)->startOfSecond();
+                $to = now();
+
+                /** @var Collection<int, Log> $logs */
+                $logs = Log::query()
+                    ->where('source_ip', $source_ip)
+                    ->where('log_type', 'auth_log')
+                    ->where('timestamp', '>=', $from->toIso8601String())
+                    ->where('timestamp', '<=', $to->toIso8601String())
+                    ->get(['event_type', 'metadata']);
+
+                $failedAttempts = $logs->where('event_type', 'SSH_LOGIN_FAILED')->count();
+                $successfulLogins = $logs->where('event_type', 'SSH_LOGIN_SUCCESS')->count();
+                $attemptedUsers = $logs
+                    ->pluck('metadata')
+                    ->map(fn (mixed $metadata): ?string => is_array($metadata) && isset($metadata['attempted_user'])
+                        ? (string) $metadata['attempted_user']
+                        : null)
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all();
+
                 return (string) json_encode([
+                    'success' => true,
                     'source_ip' => $source_ip,
                     'window' => $since,
-                    'failed_attempts' => 5,
-                    'successful_logins' => 0,
-                    'attempted_user' => 'root',
+                    'from' => $from->toIso8601String(),
+                    'to' => $to->toIso8601String(),
+                    'failed_attempts' => $failedAttempts,
+                    'successful_logins' => $successfulLogins,
+                    'attempted_users' => $attemptedUsers,
                 ]);
             });
+    }
+
+    private function parseSince(string $since): ?int
+    {
+        if (! preg_match('/^(\d+)\s*([smhd])$/i', trim($since), $matches)) {
+            return null;
+        }
+
+        $value = (int) $matches[1];
+
+        if ($value < 1) {
+            return null;
+        }
+
+        return $value * match (strtolower($matches[2])) {
+            's' => 1,
+            'm' => 60,
+            'h' => 3600,
+            'd' => 86400,
+            default => 0,
+        };
     }
 }

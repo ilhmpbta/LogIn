@@ -5,6 +5,9 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property array<int, array<string, mixed>>|null $execution_steps
+ */
 class AgentRun extends Model
 {
     protected $fillable = [
@@ -20,11 +23,10 @@ class AgentRun extends Model
     }
 
     /**
-     * @return BelongsTo<Model, $this>
+     * @return BelongsTo<Incident, $this>
      */
     public function incident(): BelongsTo
     {
-        /** @phpstan-ignore-next-line class.notFound, argument.type, argument.templateType */
         return $this->belongsTo(Incident::class, 'incident_id', 'incident_id');
     }
 }

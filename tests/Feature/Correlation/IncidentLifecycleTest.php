@@ -7,6 +7,8 @@ use App\Models\Incident;
 use App\Services\Correlation\IncidentIdGenerator;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Prism\Prism\Facades\Prism;
+use Prism\Prism\Testing\TextResponseFake;
 use Tests\TestCase;
 
 class IncidentLifecycleTest extends TestCase
@@ -42,13 +44,17 @@ class IncidentLifecycleTest extends TestCase
         $this->assertSame('inc-20261017-002', $second->incident_id);
     }
 
-    public function test_analyzing_an_incident_marks_it_as_analyzing(): void
+    public function test_analyzing_an_incident_completes_the_analysis(): void
     {
         $incident = $this->createIncident();
 
+        Prism::fake([
+            TextResponseFake::make()->withText('This is a false positive.'),
+        ]);
+
         (new AnalyzeIncidentJob($incident->incident_id))->handle();
 
-        $this->assertSame('ANALYZING', $incident->fresh()?->status);
+        $this->assertSame('FALSE_POSITIVE', $incident->fresh()?->status);
     }
 
     private function createIncident(?string $incidentId = null): Incident
