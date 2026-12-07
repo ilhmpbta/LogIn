@@ -1,0 +1,75 @@
+<?php
+
+namespace Tests\Feature\Correlation;
+
+use App\Jobs\AnalyzeIncidentJob;
+use App\Models\Incident;
+use App\Services\Correlation\IncidentIdGenerator;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class IncidentLifecycleTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->travelTo(CarbonImmutable::parse('2026-10-17T12:00:00+00:00'));
+    }
+
+    public function test_incident_ids_increment_sequentially_per_day(): void
+    {
+        $this->createIncident('inc-20261017-001');
+
+        $this->assertSame('inc-20261017-002', IncidentIdGenerator::next());
+    }
+
+    public function test_the_incident_model_generates_an_id_when_none_is_provided(): void
+    {
+        $incident = $this->createIncident();
+
+        $this->assertSame('inc-20261017-001', $incident->incident_id);
+    }
+
+    public function test_the_incident_model_increments_ids_for_later_incidents(): void
+    {
+        $this->createIncident();
+        $second = $this->createIncident();
+
+        $this->assertSame('inc-20261017-002', $second->incident_id);
+    }
+
+    public function test_analyzing_an_incident_marks_it_as_analyzing(): void
+    {
+        $incident = $this->createIncident();
+
+        (new AnalyzeIncidentJob($incident->incident_id))->handle();
+
+        $this->assertSame('ANALYZING', $incident->fresh()?->status);
+    }
+
+    private function createIncident(?string $incidentId = null): Incident
+    {
+        $attributes = [
+            'title' => 'SSH brute-force attack on auth-srv-01',
+            'severity' => 'CRITICAL',
+            'status' => 'NEW',
+            'target_server' => 'auth-srv-01',
+            'attacker_ip' => '1.2.3.4',
+            'triggered_rule_id' => 'RULE-SSH-01',
+            'log_count_in_window' => 5,
+            'first_seen' => '2026-10-17T11:59:00+00:00',
+            'last_seen' => '2026-10-17T12:00:00+00:00',
+            'logs_summary' => [],
+        ];
+
+        if ($incidentId !== null) {
+            $attributes['incident_id'] = $incidentId;
+        }
+
+        return Incident::create($attributes);
+    }
+}

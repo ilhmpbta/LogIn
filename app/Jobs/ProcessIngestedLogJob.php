@@ -15,6 +15,11 @@ class ProcessIngestedLogJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    public int $tries = 3;
+
+    /** @var array<int, int> */
+    public array $backoff = [10, 30, 60];
+
     public function __construct(
         public NormalizedLogDTO $log,
     ) {}
@@ -35,5 +40,7 @@ class ProcessIngestedLogJob implements ShouldQueue
         ]);
 
         LogIngested::dispatch($this->log);
+
+        CorrelationJob::dispatch($this->log)->onQueue('correlation');
     }
 }

@@ -12,7 +12,7 @@ use Tests\TestCase;
 class ToolsTest extends TestCase
 {
     /**
-     * §4a: Tool names MUST match frontend expectation verbatim.
+     * Tool names must match the frontend contract verbatim.
      */
     public function test_all_tools_have_canonical_names(): void
     {

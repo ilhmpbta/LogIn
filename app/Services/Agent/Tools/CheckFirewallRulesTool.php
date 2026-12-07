@@ -12,7 +12,6 @@ class CheckFirewallRulesTool extends Tool
             ->for('Check whether a given IP is already blocked in the firewall.')
             ->withStringParameter('ip', 'IPv4 or IPv6 address to check.')
             ->using(function (string $ip): string {
-                // Replace after Role 4 ship BannedIp model
                 return (string) json_encode([
                     'ip' => $ip,
                     'is_blocked' => false,
