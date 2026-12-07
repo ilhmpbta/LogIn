@@ -1,6 +1,7 @@
 <?php
 
 use App\DataObjects\NormalizedLogDTO;
+use App\Http\Controllers\IngestLogController;
 use App\Http\Middleware\EnsureIngestTokenIsValid;
 use App\Jobs\ProcessIngestedLogJob;
 use Illuminate\Http\Request;
@@ -40,4 +41,8 @@ Route::prefix('ingest')->name('ingest.')->middleware([EnsureIngestTokenIsValid::
 
         return response()->json(['message' => 'Log ingestion accepted.'], 202);
     });
+});
+
+Route::prefix('telemetry')->name('telemetry.')->middleware([EnsureIngestTokenIsValid::class])->group(function () {
+    Route::post('/logs', [IngestLogController::class, 'store'])->name('logs');
 });

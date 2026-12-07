@@ -36,7 +36,7 @@ return [
     ],
 
     'ingestion' => [
-        'token' => env('INGESTION_TOKEN'),
+        'token' => env('APP_AGENT_SECRET'),
     ],
 
     'log_ingestion' => [

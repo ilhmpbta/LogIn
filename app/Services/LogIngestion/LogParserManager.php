@@ -5,6 +5,7 @@ namespace App\Services\LogIngestion;
 use App\DataObjects\NormalizedLogDTO;
 use App\Services\LogIngestion\Parsers\AuthLogParser;
 use App\Services\LogIngestion\Parsers\NginxLogParser;
+use App\Services\LogIngestion\Parsers\SyslogParser;
 use Illuminate\Support\Str;
 
 class LogParserManager
@@ -14,8 +15,13 @@ class LogParserManager
 
     public function __construct()
     {
+        $syslogParser = new SyslogParser;
+
         $this->register('auth_log', new AuthLogParser);
         $this->register('nginx', new NginxLogParser);
+        $this->register('system_log', $syslogParser);
+        $this->register('syslog', $syslogParser);
+        $this->register('kern', $syslogParser);
     }
 
     public function register(string $sourceType, LogParserInterface $parser): void
