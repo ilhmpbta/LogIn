@@ -15,9 +15,13 @@ class IncidentTriggeredDataDTO
         public int $log_count_in_window,
         public string $first_seen,
         public string $last_seen,
+        /** @var array<int, string> $logs_summary */
         public array $logs_summary,
     ) {}
 
+    /**
+     * @return array<string, mixed>
+     */
     public function toArray(): array
     {
         return [

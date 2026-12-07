@@ -5,7 +5,6 @@ namespace App\Events;
 use App\DataObjects\IncidentTriggeredDataDTO;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PublicChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -31,7 +30,7 @@ class IncidentTriggered implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new PublicChannel('soc-incidents'),
+            new Channel('soc-incidents'),
         ];
     }
 
@@ -40,6 +39,9 @@ class IncidentTriggered implements ShouldBroadcast
         return 'IncidentTriggered';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function broadcastWith(): array
     {
         return $this->data->toArray();

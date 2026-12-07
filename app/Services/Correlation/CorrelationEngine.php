@@ -4,12 +4,12 @@ namespace App\Services\Correlation;
 
 use App\DataObjects\IncidentTriggeredDataDTO;
 use App\Events\IncidentTriggered;
-use App\Models\Incident;
 use App\Jobs\AnalyzeIncidentJob;
+use App\Models\Incident;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Cache;
 
 class CorrelationEngine
 {
@@ -123,6 +123,9 @@ class CorrelationEngine
         return $this->evaluate($log);
     }
 
+    /**
+     * @return array<array-key, mixed>
+     */
     private function payloadFrom(mixed $log): array
     {
         if (is_array($log)) {
@@ -140,6 +143,9 @@ class CorrelationEngine
         return [];
     }
 
+    /**
+     * @param  array<string, mixed>  $payload
+     */
     private function timestampFrom(array $payload): CarbonImmutable
     {
         $timestamp = $payload['timestamp'] ?? null;
@@ -156,6 +162,7 @@ class CorrelationEngine
     }
 
     /**
+     * @param  object{rule_id: string, window_seconds: string, log_type: string, event_type: string}  $rule
      * @param  array<string, mixed>  $payload
      * @return array<int, array{timestamp: string, raw_message: string}>
      */
@@ -173,6 +180,7 @@ class CorrelationEngine
         );
 
         $cached = Cache::get($cacheKey, []);
+        /** @var array<int, array{timestamp: string, raw_message: string}> $cached */
         $cached = collect(is_array($cached) ? $cached : [])
             ->filter(fn (mixed $entry): bool => is_array($entry)
                 && isset($entry['timestamp'])
@@ -206,10 +214,13 @@ class CorrelationEngine
                 ->where('timestamp', '>=', $windowStart->toIso8601String())
                 ->orderBy('timestamp')
                 ->get(['timestamp', 'raw_message'])
-                ->map(fn (object $row): array => [
-                    'timestamp' => (string) $row->timestamp,
-                    'raw_message' => (string) ($row->raw_message ?? ''),
-                ])
+                ->map(
+                    /** @return array{timestamp: string, raw_message: string} */
+                    fn (object $row): array => [
+                        'timestamp' => (string) $row->timestamp,
+                        'raw_message' => (string) ($row->raw_message ?? ''),
+                    ],
+                )
                 ->all();
 
             if ($databaseLogs !== []) {
