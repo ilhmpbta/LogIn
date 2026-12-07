@@ -19,7 +19,7 @@ class NginxLogParser implements LogParserInterface
         $sourceServer = '';
         $sourceIp = '';
         $destinationPort = 80;
-        $eventType = 'http_request';
+        $eventType = 'HTTP_REQUEST';
         $severity = 'LOW';
         $metadata = [];
 
@@ -27,7 +27,7 @@ class NginxLogParser implements LogParserInterface
         // 2026/01/10 08:12:34 [error] 1234#0: *1 client 10.0.0.5, server: _, request: "GET / HTTP/1.1", host: "example.com"
         if (preg_match('/\[(error|warn|crit|alert|emerg)\]\s+\d+#\d+:\s*\*\d+\s+client\s+([\d.]+)/i', $line, $matches)) {
             $sourceIp = $matches[2];
-            $eventType = 'nginx_error';
+            $eventType = 'HTTP_ERROR';
             $severity = match (strtolower($matches[1])) {
                 'emerg', 'alert', 'crit' => 'CRITICAL',
                 'error' => 'HIGH',
@@ -43,13 +43,18 @@ class NginxLogParser implements LogParserInterface
             $sourceIp = $matches[1];
 
             if (preg_match('/"([A-Z]+)\s+(\S+)\s+HTTP\/[\d.]+"\s+(\d{3})/', $line, $request)) {
-                $eventType = $request[1].' '.$request[2];
                 $status = (int) $request[3];
+                $eventType = $status >= 400 ? 'HTTP_ERROR' : 'HTTP_REQUEST';
                 $severity = match (true) {
                     $status >= 500 => 'HIGH',
                     $status >= 400 => 'MEDIUM',
                     default => 'LOW',
                 };
+                $metadata = [
+                    'method' => $request[1],
+                    'path' => $request[2],
+                    'status' => $status,
+                ];
             }
 
             // default to the standard HTTP port.

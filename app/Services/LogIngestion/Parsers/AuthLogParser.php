@@ -19,32 +19,41 @@ class AuthLogParser implements LogParserInterface
         $sourceServer = '';
         $attemptedUser = null;
         $sourceIp = '';
-        $eventType = 'auth_event';
+        $destinationPort = 0;
+        $eventType = 'AUTH_EVENT';
         $severity = 'LOW';
-
-        if (preg_match('/^\S+/', $line, $matches)) {
-            $sourceServer = $matches[0];
-        }
+        $command = null;
 
         if (preg_match('/Failed password for (?:invalid user )?(\S+) from ([\d.]+)/i', $line, $matches)) {
             $attemptedUser = $matches[1];
             $sourceIp = $matches[2];
-            $eventType = 'ssh_login_failure';
+            $destinationPort = 22;
+            $eventType = 'SSH_LOGIN_FAILED';
             $severity = 'HIGH';
         } elseif (preg_match('/Accepted (?:password|publickey) for (\S+) from ([\d.]+)/i', $line, $matches)) {
             $attemptedUser = $matches[1];
             $sourceIp = $matches[2];
-            $eventType = 'ssh_login_success';
+            $destinationPort = 22;
+            $eventType = 'SSH_LOGIN_SUCCESS';
             $severity = 'LOW';
         } elseif (preg_match('/pam_unix\(sshd:auth\): authentication failure.*user=(\S+)/i', $line, $matches)) {
             $attemptedUser = $matches[1];
-            $eventType = 'pam_auth_failure';
+            $destinationPort = 22;
+            $eventType = 'SSH_LOGIN_FAILED';
+            $severity = 'HIGH';
+        } elseif (preg_match('/sudo:\s+(\S+)\s*:.*COMMAND=(.+)$/i', $line, $matches)) {
+            $attemptedUser = $matches[1];
+            $eventType = 'SUDO_COMMAND';
             $severity = 'MEDIUM';
+            $command = trim($matches[2]);
         }
 
         $metadata = [];
         if ($attemptedUser !== null) {
             $metadata['attempted_user'] = $attemptedUser;
+        }
+        if ($command !== null) {
+            $metadata['command'] = $command;
         }
 
         return new NormalizedLogDTO(
@@ -54,7 +63,7 @@ class AuthLogParser implements LogParserInterface
             log_type: 'auth_log',
             severity: $severity,
             source_ip: $sourceIp,
-            destination_port: 0,
+            destination_port: $destinationPort,
             event_type: $eventType,
             raw_message: $rawLine,
             metadata: $metadata,
