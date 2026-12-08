@@ -41,6 +41,11 @@ fi
 
 WRAPPER_PATH="/usr/local/bin/logIn-block-ip"
 SUDOERS_FILE="/etc/sudoers.d/logIn"
+ROOT_GROUP="root"
+
+if [[ "$(uname -s)" == "Darwin" ]]; then
+    ROOT_GROUP="wheel"
+fi
 
 if [[ $MOCK -eq 1 ]]; then
     echo "Installing mock firewall wrapper..."
@@ -101,12 +106,12 @@ exec /usr/sbin/ufw deny from "$IP" to any
 EOF
 fi
 
-chown root:root "$WRAPPER_PATH"
+chown root:"$ROOT_GROUP" "$WRAPPER_PATH"
 chmod 0755 "$WRAPPER_PATH"
 
 echo "Installing sudoers rule for user: $PHP_USER"
 printf '%s ALL=(ALL) NOPASSWD: %s\n' "$PHP_USER" "$WRAPPER_PATH" > "$SUDOERS_FILE"
-chown root:root "$SUDOERS_FILE"
+chown root:"$ROOT_GROUP" "$SUDOERS_FILE"
 chmod 0440 "$SUDOERS_FILE"
 
 if ! command -v visudo >/dev/null 2>&1; then
