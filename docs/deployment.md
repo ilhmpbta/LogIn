@@ -1,17 +1,23 @@
 # Deployment
 
-This repository includes an Ansible deployment for a single Ubuntu/Debian host
-running Nginx, PHP-FPM, SQLite, Reverb, and database queue workers. It is a
-deployment playbook, not a full operating-system provisioning system.
+This repository includes two Ansible playbooks for a single Ubuntu/Debian
+host running Nginx, PHP-FPM, SQLite, Reverb, and database queue workers:
 
-The playbook deploys an immutable release, runs migrations against the shared
-SQLite database, atomically switches `current`, reloads PHP-FPM, and restarts
-the Reverb and queue services.
+- `ansible/provision.yml` installs the required host packages.
+- `ansible/playbook.yml` deploys an immutable release, runs migrations against
+  the shared SQLite database, atomically switches `current`, reloads PHP-FPM,
+  and restarts the Reverb and queue services.
+
+The provisioning playbook is a one-time host setup step. Do not run it as part
+of every application deployment.
 
 ## Assumptions
 
-- The host already has the required packages: PHP 8.5 with the SQLite
-  extension, Composer, Node 22, Nginx, Git, `sqlite3`, and systemd.
+- Ubuntu or Debian with `systemd`, `apt`, and outbound HTTPS access for package
+  repositories.
+- PHP 8.5 is available through the configured PHP repository. Ubuntu hosts use
+  the Ondřej PPA; Debian hosts use the SURY PHP repository.
+- Node 22 is installed from NodeSource.
 - The application listens at `/var/www/login` unless overridden.
 - The deployment user can write to `/var/www/login` and can run the required
   systemctl commands through passwordless sudo.
@@ -38,11 +44,19 @@ release. Never commit the real `shared/.env`.
 
 ## One-time host setup
 
-Install the OS packages, create the deploy user and group, create the directory
-layout, and install the firewall wrapper if desired. The exact package names
-vary by distribution and are intentionally not automated by this playbook.
+Run the provisioning playbook once from a machine with Ansible installed. It
+installs Nginx, PHP 8.5 and required extensions, Node 22, Composer, Git, and
+SQLite, then enables PHP-FPM and Nginx:
 
-Example shape, adapted for your host:
+```bash
+ansible-playbook -i "$DEPLOY_HOST," -u "$DEPLOY_USER" --private-key ~/.ssh/deploy_key ansible/provision.yml
+```
+
+If your sudo user requires a password, add `--ask-become-pass`.
+
+The provisioning playbook does not create SSH users, secrets, firewall rules,
+or the production Nginx virtual host. Create the deploy user and directory
+layout separately if they do not already exist:
 
 ```bash
 sudo useradd --system --create-home --shell /bin/bash deploy
@@ -127,7 +141,7 @@ against production until the impact is understood.
 
 ## GitHub Actions setup
 
-The `ci-cd.yml` workflow runs checks on pull requests and deploys from `main`.
+The `.github/workflows/tests.yml` workflow runs checks on pull requests and deploys from `main`.
 
 Create a GitHub environment named `production` and add these environment
 secrets:
@@ -149,13 +163,14 @@ reached `main`.
 
 ## First deployment
 
-1. Provision the host and shared directories.
-2. Create `shared/.env` with production values.
-3. Create an empty `shared/database/database.sqlite`.
-4. Configure GitHub environment secrets.
-5. Merge to `main`, or run the workflow manually only if it is extended with
+1. Run `ansible/provision.yml` against the host.
+2. Create the deploy user and shared directories if they do not already exist.
+3. Create `shared/.env` with production values.
+4. Create an empty `shared/database/database.sqlite`.
+5. Configure GitHub environment secrets.
+6. Merge to `main`, or run the workflow manually only if it is extended with
    `workflow_dispatch`.
-6. Watch the deploy logs. The playbook ends with a health check against
+7. Watch the deploy logs. The playbook ends with a health check against
    `/up`.
 
 ## Subsequent deployments
