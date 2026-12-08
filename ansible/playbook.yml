@@ -22,6 +22,20 @@
             - systemctl
             - curl
 
+      - name: Verify the deployment user exists
+        ansible.builtin.command: 'getent passwd {{ deploy_user }}'
+        changed_when: false
+
+      - name: Refuse to run the application as root
+        ansible.builtin.assert:
+            that:
+                - deploy_user != 'root'
+            fail_msg: 'The SSH deployment user must not be root. Set deploy_user to a non-root account.'
+
+      - name: Verify the deployment group exists
+        ansible.builtin.command: 'getent group {{ deploy_group }}'
+        changed_when: false
+
       - name: Verify the shared environment file exists
         ansible.builtin.stat:
             path: '{{ shared_env_file }}'
@@ -59,8 +73,10 @@
         ansible.builtin.shell: |
             set -euo pipefail
             if [ -f "{{ shared_database_path }}" ]; then
-              cp -a "{{ shared_database_path }}" \
-                "{{ shared_backup_path }}/database-$(date +%Y%m%d%H%M%S).sqlite"
+              backup="{{ shared_backup_path }}/database-$(date +%Y%m%d%H%M%S).sqlite"
+              cp -a --reflink=auto "{{ shared_database_path }}" "$backup"
+              chown '{{ deploy_user }}:{{ deploy_group }}' "$backup"
+              chmod 660 "$backup"
             fi
         changed_when: true
 
