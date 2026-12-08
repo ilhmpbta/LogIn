@@ -174,6 +174,8 @@ provisions the production host from `deploy/**` branches, and deploys `main`.
 
 Create a GitHub environment named `production` and add these environment
 secrets. Both the provisioning job and the deploy job use the same environment.
+`DEPLOY_PATH` and `DEPLOY_HEALTH_URL` are optional environment variables
+(`vars`), not secrets.
 
 Workflow triggers:
 
@@ -181,13 +183,14 @@ Workflow triggers:
 - pushes to `deploy/**`: run checks, then provision the production host.
 - pushes to `main`: run checks, then deploy the application to production.
 
-| Secret               | Meaning                                 |
-| -------------------- | --------------------------------------- |
-| `DEPLOY_HOST`        | Hostname or IP of the production server |
-| `DEPLOY_USER`        | SSH user used for deployment; defaults are read from this value and do not create an account |
-| `DEPLOY_SSH_KEY`     | Private SSH key for that user           |
-| `DEPLOY_KNOWN_HOSTS` | Known hosts entry for the target        |
-| `DEPLOY_PATH`        | Optional; defaults to `/var/www/login`  |
+| Setting              | Meaning                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| `DEPLOY_HOST`        | Hostname or IP of the production server (secret)                                                  |
+| `DEPLOY_USER`        | SSH user used for deployment; the deploy uses this account and does not create one (secret)       |
+| `DEPLOY_SSH_KEY`     | Private SSH key for that user (secret)                                                            |
+| `DEPLOY_KNOWN_HOSTS` | Known hosts entry for the target (secret)                                                         |
+| `DEPLOY_PATH`        | Optional variable; defaults to `/var/www/login`                                                   |
+| `DEPLOY_HEALTH_URL`  | Optional variable; public `/up` URL checked after deploy. When unset, the health check is skipped |
 
 Optionally set the environment protection rules to require manual approval
 before deployment. The workflow does not run on pull requests.
@@ -207,8 +210,9 @@ reached `main`.
 5. Configure GitHub environment secrets.
 6. Merge to `main`, or run the workflow manually only if it is extended with
    `workflow_dispatch`.
-7. Watch the deploy logs. The playbook ends with a health check against
-   `/up`.
+7. Watch the deploy logs. When `DEPLOY_HEALTH_URL` is set, the playbook ends
+   with a health check against that URL (typically `/up`); otherwise the check
+   is skipped.
 
 ## Subsequent deployments
 
