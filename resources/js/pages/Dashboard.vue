@@ -10,16 +10,27 @@ import IngestionRateChart from '@/components/soc/charts/IngestionRateChart.vue';
 import AttackMap from '@/components/soc/AttackMap.vue';
 import { ShieldAlert, Terminal, Activity, Server, Zap } from '@lucide/vue';
 import { useSocChannel } from '@/composables/useSocChannel';
+import type {
+    IncidentTriggeredData,
+    NormalizedLog,
+    SocMetrics,
+} from '@/types/soc';
+
+const props = defineProps<{
+    logs: NormalizedLog[];
+    incidents: IncidentTriggeredData[];
+    metrics: SocMetrics;
+    generatedAt: string;
+}>();
 
 const { logs, incidents, paused } = useSocChannel({
     maxLogs: 1_000,
     maxIncidents: 50,
+    initialLogs: props.logs,
+    initialIncidents: props.incidents,
 });
 
-// True only during the very first mount, before the stream has emitted
-// its first log. `logs` is a module-level singleton that survives Inertia
-// navigation, so this never re-triggers after the first successful load.
-const isLoading = computed(() => logs.value.length === 0);
+const isLoading = computed(() => false);
 
 const incidentItems = computed<IncidentItem[]>(() =>
     incidents.value.map((inc) => ({
@@ -45,42 +56,42 @@ const severityDistribution = computed(() => {
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             <MetricCard
                 title="Active Incidents"
-                :value="String(incidents.length)"
-                change="+3 today"
-                trend="up"
+                :value="props.metrics.activeIncidents"
+                change="open now"
+                trend="neutral"
                 variant="danger"
                 :icon="ShieldAlert"
-                description="Requiring agent intervention"
+                description="New, analyzing, or mitigating"
                 :loading="isLoading"
             />
             <MetricCard
                 title="Log Ingestion Rate"
-                :value="logs.length > 0 ? '420 /s' : '0 /s'"
-                change="+12%"
-                trend="up"
+                :value="`${props.metrics.logsLastMinute}/min`"
+                change="last 60 seconds"
+                trend="neutral"
                 variant="success"
                 :icon="Activity"
-                description="Real-time Reverb / Sim stream"
+                description="Persisted log volume"
                 :loading="isLoading"
             />
             <MetricCard
                 title="Protected Servers"
-                value="36 / 36"
-                change="100%"
+                :value="props.metrics.protectedServers"
+                change="active in 24h"
                 trend="neutral"
                 variant="default"
                 :icon="Server"
-                description="All nodes reporting healthy"
+                description="Distinct source servers seen"
                 :loading="isLoading"
             />
             <MetricCard
                 title="AI Agent Mitigations"
-                value="28"
-                change="98.2% success"
+                :value="props.metrics.mitigatedIncidents"
+                change="all time"
                 trend="up"
                 variant="default"
                 :icon="Zap"
-                description="Automated playbook execution"
+                description="Incidents marked mitigated"
                 :loading="isLoading"
             />
         </div>

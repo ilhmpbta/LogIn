@@ -21,6 +21,24 @@ export type AgentExecutionStatus =
     | 'MITIGATED'
     | 'COMPLETED';
 
+export interface SocMetrics {
+    activeIncidents: number;
+    mitigatedIncidents: number;
+    protectedServers: number;
+    logsLastMinute: number;
+}
+
+export interface RuleSummary {
+    id: number;
+    rule_id: string;
+    name: string;
+    severity: Severity;
+    log_type: string;
+    threshold: number;
+    window_seconds: number;
+    is_active: boolean;
+}
+
 // Normalized Log Object
 // Internal DTO used by Core Backend, Incident Manager & Frontend)
 export interface GeoLocation {

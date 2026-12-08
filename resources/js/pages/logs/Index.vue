@@ -3,8 +3,16 @@ import { ref, computed } from 'vue';
 import TerminalViewer from '@/components/soc/TerminalViewer.vue';
 import { Search, Terminal, Pause, Play } from '@lucide/vue';
 import { useSocChannel } from '@/composables/useSocChannel';
+import type { NormalizedLog } from '@/types/soc';
 
-const { logs, paused, togglePause } = useSocChannel({ maxLogs: 2_000 });
+const props = defineProps<{
+    logs: NormalizedLog[];
+}>();
+
+const { logs, paused, togglePause } = useSocChannel({
+    maxLogs: 2_000,
+    initialLogs: props.logs,
+});
 
 const searchQuery = ref('');
 const selectedLogType = ref<string>('ALL');

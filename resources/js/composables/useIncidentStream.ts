@@ -27,6 +27,18 @@ interface AgentExecutionUpdatedPayload {
     current_status: IncidentStatus;
 }
 
+const mergeSteps = (
+    initial: AgentStep[],
+    current: AgentStep[],
+): AgentStep[] => {
+    const merged = new Map<number, AgentStep>();
+    for (const step of [...initial, ...current]) {
+        merged.set(step.step, step);
+    }
+
+    return [...merged.values()].sort((a, b) => a.step - b.step);
+};
+
 export interface UseIncidentStreamReturn {
     steps: Ref<AgentStep[]>;
     status: Ref<IncidentStatus | null>;
@@ -34,9 +46,19 @@ export interface UseIncidentStreamReturn {
     reset: () => void;
 }
 
-export function useIncidentStream(incidentId: string): UseIncidentStreamReturn {
-    const steps = ref<AgentStep[]>([]);
-    const status = ref<IncidentStatus | null>(null);
+export interface UseIncidentStreamOptions {
+    initialSteps?: AgentStep[];
+    initialStatus?: IncidentStatus | null;
+}
+
+export function useIncidentStream(
+    incidentId: string,
+    options: UseIncidentStreamOptions = {},
+): UseIncidentStreamReturn {
+    const steps = ref<AgentStep[]>(mergeSteps(options.initialSteps ?? [], []));
+    const status = ref<IncidentStatus | null>(
+        options.initialStatus ?? options.initialSteps?.at(-1)?.status ?? null,
+    );
 
     const { echo, isConnected: echoIsConnected } = useEcho();
     const simulation = useAttackSimulation();
@@ -73,8 +95,7 @@ export function useIncidentStream(incidentId: string): UseIncidentStreamReturn {
                 (payload: AgentExecutionUpdatedPayload) => {
                     status.value = payload.current_status;
 
-                    steps.value = [
-                        ...steps.value,
+                    steps.value = mergeSteps(steps.value, [
                         {
                             step: payload.step,
                             thought: payload.thought,
@@ -84,7 +105,7 @@ export function useIncidentStream(incidentId: string): UseIncidentStreamReturn {
                             status: payload.current_status,
                             timestamp: new Date().toISOString(),
                         },
-                    ];
+                    ]);
                 },
             );
     };
@@ -97,8 +118,7 @@ export function useIncidentStream(incidentId: string): UseIncidentStreamReturn {
             (stepData: AgentExecutionUpdatedData) => {
                 status.value = stepData.current_status;
 
-                steps.value = [
-                    ...steps.value,
+                steps.value = mergeSteps(steps.value, [
                     {
                         step: stepData.step,
                         thought: stepData.thought,
@@ -108,7 +128,7 @@ export function useIncidentStream(incidentId: string): UseIncidentStreamReturn {
                         status: stepData.current_status,
                         timestamp: new Date().toISOString(),
                     },
-                ];
+                ]);
             },
         );
     };

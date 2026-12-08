@@ -1,86 +1,85 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { computed, ref } from 'vue';
 import AgentThoughtStream from '@/components/soc/AgentThoughtStream.vue';
-import IncidentTimeline from '@/components/soc/IncidentTimeline.vue';
-import ApprovalDialog from '@/components/soc/ApprovalDialog.vue';
+import IncidentTimeline, {
+    type TimelineEvent,
+} from '@/components/soc/IncidentTimeline.vue';
 import SeverityBadge from '@/components/soc/SeverityBadge.vue';
 import IncidentBadge from '@/components/soc/IncidentBadge.vue';
-import { Button } from '@/components/ui/button';
 import { Bot, Clock } from '@lucide/vue';
-import { useSocChannel } from '@/composables/useSocChannel';
-import { useIncidentStream } from '@/composables/useIncidentStream';
+import type { AgentStep } from '@/composables/useIncidentStream';
+import type { IncidentStatus, IncidentTriggeredData } from '@/types/soc';
 
-const props = withDefaults(
-    defineProps<{
-        incidentId?: string;
-    }>(),
-    {
-        incidentId: 'inc-20261016-001',
-    },
-);
+const props = defineProps<{
+    incident: IncidentTriggeredData;
+    incidentId: string;
+    steps: AgentStep[];
+    runStatus?: string | null;
+}>();
 
-const approvalOpen = ref(false);
+const streamStatus = ref<IncidentStatus>(props.incident.status);
+const liveSteps = ref<AgentStep[]>([...props.steps]);
 
-const { incidents } = useSocChannel();
-const { status: streamStatus } = useIncidentStream(props.incidentId);
+const incidentSeverity = computed(() => props.incident.severity);
+const incidentStatus = computed(() => streamStatus.value);
+const targetServer = computed(() => props.incident.target_server);
+const attackerIp = computed(() => props.incident.attacker_ip);
+const ruleId = computed(() => props.incident.triggered_rule_id);
 
-const matchedIncident = computed(() =>
-    incidents.value.find((inc) => inc.incident_id === props.incidentId),
-);
+const formatTimestamp = (timestamp: string): string =>
+    `${timestamp.replace('T', ' ').slice(0, 19)} UTC`;
 
-const incidentTitle = computed(
-    () =>
-        matchedIncident.value?.title ||
-        'SSH Brute Force Attack on Auth Gateway',
-);
-const incidentSeverity = computed(
-    () => matchedIncident.value?.severity || 'CRITICAL',
-);
-const incidentStatus = computed(
-    () => streamStatus.value || matchedIncident.value?.status || 'ANALYZING',
-);
-const targetServer = computed(
-    () => matchedIncident.value?.target_server || 'auth-srv-01',
-);
-const attackerIp = computed(
-    () => matchedIncident.value?.attacker_ip || '192.168.1.105',
-);
-const ruleId = computed(
-    () => matchedIncident.value?.triggered_rule_id || 'RULE-SSH-01',
-);
-const firstSeen = computed(
-    () => matchedIncident.value?.first_seen || new Date().toISOString(),
-);
+const latestStep = computed(() => liveSteps.value.at(-1) ?? null);
 
-const timelineEvents = computed(() => [
-    {
-        id: 'evt-1',
-        timestamp: firstSeen.value.replace('T', ' ').slice(0, 19) + ' UTC',
-        title: 'Incident Triggered',
-        description: `Rule ${ruleId.value} matched anomalous activity from ${attackerIp.value}`,
-        severity: incidentSeverity.value,
-        status: 'NEW' as const,
-        actor: 'LogEngine',
-    },
-    {
-        id: 'evt-2',
-        timestamp:
-            new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC',
-        title: 'AI SOC Agent Initialized',
-        description: `Agent started autonomous investigation playbook for ${targetServer.value}`,
-        status: incidentStatus.value,
-        actor: 'Agent-Claude',
-    },
-]);
+const timelineEvents = computed<TimelineEvent[]>(() => {
+    const events: TimelineEvent[] = [
+        {
+            id: 'incident-triggered',
+            timestamp: formatTimestamp(props.incident.first_seen),
+            title: 'Incident Triggered',
+            description: `Rule ${props.incident.triggered_rule_id} matched anomalous activity from ${props.incident.attacker_ip}`,
+            severity: props.incident.severity,
+            status: 'NEW',
+            actor: 'Correlation engine',
+        },
+    ];
 
-function handleApprove() {
-    alert('Mitigation action approved and executed successfully.');
-    approvalOpen.value = false;
+    if (latestStep.value) {
+        events.push({
+            id: `agent-step-${latestStep.value.step}`,
+            timestamp: formatTimestamp(latestStep.value.timestamp),
+            title: latestStep.value.toolCalled
+                ? `Agent called ${latestStep.value.toolCalled}`
+                : 'Agent reasoning',
+            description: latestStep.value.thought,
+            severity: props.incident.severity,
+            status: latestStep.value.status,
+            actor: 'AI Agent',
+        });
+    } else {
+        events.push({
+            id: 'agent-pending',
+            timestamp: formatTimestamp(props.incident.last_seen),
+            title: 'Agent Investigation',
+            description:
+                props.runStatus === 'RUNNING'
+                    ? 'The agent is investigating this incident.'
+                    : 'Waiting for an agent run to complete.',
+            severity: props.incident.severity,
+            status: props.incident.status,
+            actor: 'AI Agent',
+        });
+    }
+
+    return events;
+});
+
+function handleStatusChange(status: IncidentStatus): void {
+    streamStatus.value = status;
 }
 
-function handleReject() {
-    alert('Mitigation action rejected.');
-    approvalOpen.value = false;
+function handleStepsChange(steps: AgentStep[]): void {
+    liveSteps.value = steps;
 }
 </script>
 
@@ -100,7 +99,7 @@ function handleReject() {
                     <IncidentBadge :status="incidentStatus" />
                 </div>
                 <h1 class="text-xl font-bold tracking-tight text-foreground">
-                    {{ incidentTitle }}
+                    {{ incident.title }}
                 </h1>
                 <div
                     class="flex items-center gap-4 font-mono text-xs text-muted-foreground"
@@ -125,15 +124,6 @@ function handleReject() {
                     >
                 </div>
             </div>
-
-            <div class="flex items-center gap-3">
-                <Button
-                    class="bg-amber-600 text-xs font-medium text-white hover:bg-amber-500"
-                    @click="approvalOpen = true"
-                >
-                    Review Approval Action
-                </Button>
-            </div>
         </div>
 
         <!-- Two Column Layout: Agent Stream & Timeline -->
@@ -151,7 +141,13 @@ function handleReject() {
                     </h2>
                 </div>
                 <div class="rounded-xl border border-border bg-card p-4">
-                    <AgentThoughtStream :incident-id="incidentId" />
+                    <AgentThoughtStream
+                        :incident-id="incidentId"
+                        :initial-steps="steps"
+                        :initial-status="incident.status"
+                        @status-change="handleStatusChange"
+                        @steps-change="handleStepsChange"
+                    />
                 </div>
             </div>
 
@@ -174,15 +170,5 @@ function handleReject() {
                 </div>
             </div>
         </div>
-
-        <!-- Approval Dialog -->
-        <ApprovalDialog
-            v-model:open="approvalOpen"
-            title="Remediation Approval Required"
-            description="Agent has verified brute-force origin and requests immediate firewall block."
-            :actionName="`iptables -A INPUT -s ${attackerIp} -j DROP`"
-            @approve="handleApprove"
-            @reject="handleReject"
-        />
     </div>
 </template>
