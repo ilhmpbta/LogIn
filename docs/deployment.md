@@ -1,0 +1,219 @@
+# Deployment
+
+This repository includes an Ansible deployment for a single Ubuntu/Debian host
+running Nginx, PHP-FPM, SQLite, Reverb, and database queue workers. It is a
+deployment playbook, not a full operating-system provisioning system.
+
+The playbook deploys an immutable release, runs migrations against the shared
+SQLite database, atomically switches `current`, reloads PHP-FPM, and restarts
+the Reverb and queue services.
+
+## Assumptions
+
+- The host already has the required packages: PHP 8.5 with the SQLite
+  extension, Composer, Node 22, Nginx, Git, `sqlite3`, and systemd.
+- The application listens at `/var/www/login` unless overridden.
+- The deployment user can write to `/var/www/login` and can run the required
+  systemctl commands through passwordless sudo.
+- TLS is terminated by Nginx or an upstream proxy. The included Nginx template
+  is HTTP-only so it can be adapted safely.
+- `/usr/local/bin/logIn-block-ip` is installed separately if agent firewall
+  blocking is required in production. The deployment does not install it.
+
+## Server layout
+
+```text
+/var/www/login/
+  current -> releases/<timestamp>-<sha>
+  releases/
+  shared/
+    .env
+    database/database.sqlite
+    storage/
+    backups/
+```
+
+`shared/.env`, `shared/storage`, and the SQLite database are linked into each
+release. Never commit the real `shared/.env`.
+
+## One-time host setup
+
+Install the OS packages, create the deploy user and group, create the directory
+layout, and install the firewall wrapper if desired. The exact package names
+vary by distribution and are intentionally not automated by this playbook.
+
+Example shape, adapted for your host:
+
+```bash
+sudo useradd --system --create-home --shell /bin/bash deploy
+sudo mkdir -p /var/www/login/{releases,shared/{database,storage,backups}}
+sudo chown -R deploy:www-data /var/www/login
+sudo chmod -R 2775 /var/www/login
+sudo -u deploy touch /var/www/login/shared/database/database.sqlite
+```
+
+Create `/var/www/login/shared/.env` with production values. At minimum:
+
+```dotenv
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://soc.example.com
+APP_KEY=base64:...
+APP_AGENT_SECRET=...
+DB_CONNECTION=sqlite
+DB_DATABASE=/var/www/login/shared/database/database.sqlite
+QUEUE_CONNECTION=database
+CACHE_STORE=database
+BROADCAST_CONNECTION=reverb
+REVERB_APP_ID=...
+REVERB_APP_KEY=...
+REVERB_APP_SECRET=...
+REVERB_HOST=soc.example.com
+REVERB_PORT=443
+REVERB_SCHEME=https
+REVERB_SERVER_HOST=127.0.0.1
+REVERB_SERVER_PORT=8080
+VITE_REVERB_APP_KEY="${REVERB_APP_KEY}"
+VITE_REVERB_HOST="${REVERB_HOST}"
+VITE_REVERB_PORT="${REVERB_PORT}"
+VITE_REVERB_SCHEME="${REVERB_SCHEME}"
+OPENAI_URL=...
+OPENAI_API_KEY=...
+OPENAI_MODEL=...
+```
+
+The frontend reads `VITE_REVERB_*` at build time. The playbook builds on the
+server so the build sees the shared production `.env`.
+
+Set ownership and permissions:
+
+```bash
+sudo chown -R deploy:www-data /var/www/login/shared
+sudo find /var/www/login/shared -type d -exec chmod 2775 {} \;
+sudo find /var/www/login/shared -type f -exec chmod 0660 {} \;
+```
+
+## Nginx
+
+Enable the template with:
+
+```bash
+sudo cp ansible/templates/nginx-login.conf.j2 /tmp/login.conf
+sudo $EDITOR /tmp/login.conf
+sudo cp /tmp/login.conf /etc/nginx/sites-available/login.conf
+sudo ln -s /etc/nginx/sites-available/login.conf /etc/nginx/sites-enabled/login.conf
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+The template expects the Reverb process on `127.0.0.1:8080` and proxies
+`/app` with WebSocket upgrade headers. Replace `example.example.tld` and the
+PHP-FPM socket path before enabling it, or set `manage_nginx: true` in
+`ansible/group_vars/all.yml` after replacing the example values.
+
+TLS certificates are intentionally not managed by the playbook. Use your
+normal certificate automation.
+
+## Firewall wrapper
+
+If block actions are required on the host, install the wrapper manually:
+
+```bash
+sudo bash simulations/setup-firewall.sh --php-user www-data
+```
+
+For a non-production Linux host, use `--mock` instead. Do not run this step
+against production until the impact is understood.
+
+## GitHub Actions setup
+
+The `ci-cd.yml` workflow runs checks on pull requests and deploys from `main`.
+
+Create a GitHub environment named `production` and add these environment
+secrets:
+
+| Secret               | Meaning                                 |
+| -------------------- | --------------------------------------- |
+| `DEPLOY_HOST`        | Hostname or IP of the production server |
+| `DEPLOY_USER`        | SSH user used for deployment            |
+| `DEPLOY_SSH_KEY`     | Private SSH key for that user           |
+| `DEPLOY_KNOWN_HOSTS` | Known hosts entry for the target        |
+| `DEPLOY_PATH`        | Optional; defaults to `/var/www/login`  |
+
+Optionally set the environment protection rules to require manual approval
+before deployment. The workflow does not run on pull requests.
+
+The deploy job uses the commit SHA that triggered the workflow. It does not
+deploy unreviewed code unless that commit has already passed the `test` job and
+reached `main`.
+
+## First deployment
+
+1. Provision the host and shared directories.
+2. Create `shared/.env` with production values.
+3. Create an empty `shared/database/database.sqlite`.
+4. Configure GitHub environment secrets.
+5. Merge to `main`, or run the workflow manually only if it is extended with
+   `workflow_dispatch`.
+6. Watch the deploy logs. The playbook ends with a health check against
+   `/up`.
+
+## Subsequent deployments
+
+Every push to `main` that passes CI deploys the merge commit. The playbook:
+
+1. checks out the exact commit into a new release directory;
+2. links the shared `.env`, storage directory, and SQLite database;
+3. installs production Composer dependencies;
+4. runs `npm ci` and `npm run build` on the target;
+5. backs up the SQLite database;
+6. runs `php artisan migrate --force`;
+7. optimizes Laravel caches;
+8. atomically switches `current`;
+9. reloads PHP-FPM and restarts Reverb and the queue worker;
+10. prunes old releases, keeping five.
+
+## Rollback
+
+The playbook keeps prior releases. To roll back application code:
+
+```bash
+ssh deploy@host
+cd /var/www/login
+ls -1dt releases/*
+ln -sfn /var/www/login/releases/<previous-release> current
+sudo systemctl reload php8.5-fpm
+sudo systemctl restart login-reverb login-queue
+```
+
+This does not reverse database migrations. Restore the SQLite backup taken
+before the failed deployment if a migration must be rolled back:
+
+```bash
+sudo systemctl stop login-queue login-reverb
+cp -a /var/www/login/shared/backups/database-<timestamp>.sqlite \
+  /var/www/login/shared/database/database.sqlite
+sudo systemctl restart login-reverb login-queue
+sudo systemctl reload php8.5-fpm
+```
+
+Take another backup before restoring either file.
+
+## Smoke checks
+
+After deployment:
+
+```bash
+curl -fsS https://soc.example.com/up
+php artisan migrate:status
+systemctl status login-reverb login-queue --no-pager
+```
+
+Then sign in and confirm:
+
+- the dashboard shows persisted logs and incidents;
+- `/logs` and `/incidents` render without a WebSocket connection;
+- live logs/incidents appear when Reverb is running;
+- the incident page shows persisted agent steps;
+- `/rules` toggles persist after refresh;
+- the browser console has no WebSocket or CSP errors.
