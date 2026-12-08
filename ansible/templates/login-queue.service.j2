@@ -1,0 +1,17 @@
+[Unit]
+Description=LogIn queue worker
+After=network.target
+
+[Service]
+Type=simple
+User={{ deploy_user }}
+Group={{ deploy_group }}
+WorkingDirectory={{ deploy_path }}/current
+ExecStart=/usr/bin/php artisan queue:work --queue=ingestion,correlation,agents --sleep=1 --tries=3 --timeout=60
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
