@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - deploy/**
   pull_request:
 
 permissions:
@@ -52,6 +53,50 @@ jobs:
         run: |
           ansible-playbook --syntax-check -i ansible/inventory.example.ini ansible/playbook.yml
           ansible-playbook --syntax-check -i ansible/inventory.example.ini ansible/provision.yml
+
+  provision-production:
+    name: Provision production host
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/deploy/')
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Ansible
+        run: python -m pip install --user ansible-core
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_SSH_KEY"
+          test -n "$DEPLOY_KNOWN_HOSTS"
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+
+      - name: Provision production host
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_HOST"
+          test -n "$DEPLOY_USER"
+          ansible-playbook \
+            -i "${DEPLOY_HOST}," \
+            -u "$DEPLOY_USER" \
+            --private-key "$HOME/.ssh/deploy_key" \
+            ansible/provision.yml
 
   deploy:
     name: Deploy to production
