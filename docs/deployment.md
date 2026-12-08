@@ -19,8 +19,11 @@ of every application deployment.
   the Ondřej PPA; Debian hosts use the SURY PHP repository.
 - Node 22 is installed from NodeSource.
 - The application listens at `/var/www/login` unless overridden.
-- The deployment user can write to `/var/www/login` and can run the required
-  systemctl commands through passwordless sudo.
+- The SSH account in `DEPLOY_USER` can write to `/var/www/login` and run the
+  required systemctl commands through passwordless sudo. The deployment uses
+  that account by default; it does not require a separate `deploy` account.
+  To use a dedicated account, create it first and pass
+  `-e deploy_user=<account>` or set `deploy_user` in the inventory.
 - TLS is terminated by Nginx or an upstream proxy. The included Nginx template
   is HTTP-only so it can be adapted safely.
 - `/usr/local/bin/logIn-block-ip` is installed separately if agent firewall
@@ -77,15 +80,18 @@ the provision run an explicit, audited production action. Do not push unrelated
 changes to a `deploy/**` branch.
 
 The provisioning playbook does not create SSH users, secrets, firewall rules,
-or the production Nginx virtual host. Create the deploy user and directory
-layout separately if they do not already exist:
+or the production Nginx virtual host. Create the shared directory layout. The
+SSH user in `DEPLOY_USER` is used by default; no separate `deploy` account is
+required unless you explicitly set `deploy_user`:
 
 ```bash
-sudo useradd --system --create-home --shell /bin/bash deploy
+# Optional: only needed when you want a dedicated deploy account.
+# sudo useradd --system --create-home --shell /bin/bash deploy
+
 sudo mkdir -p /var/www/login/{releases,shared/{database,storage,backups}}
-sudo chown -R deploy:www-data /var/www/login
+sudo chown -R "<ssh-user>:www-data" /var/www/login
 sudo chmod -R 2775 /var/www/login
-sudo -u deploy touch /var/www/login/shared/database/database.sqlite
+sudo -u "<ssh-user>" touch /var/www/login/shared/database/database.sqlite
 ```
 
 Create `/var/www/login/shared/.env` with production values. At minimum:
@@ -124,7 +130,7 @@ server so the build sees the shared production `.env`.
 Set ownership and permissions:
 
 ```bash
-sudo chown -R deploy:www-data /var/www/login/shared
+sudo chown -R "<ssh-user>:www-data" /var/www/login/shared
 sudo find /var/www/login/shared -type d -exec chmod 2775 {} \;
 sudo find /var/www/login/shared -type f -exec chmod 0660 {} \;
 ```
@@ -168,6 +174,8 @@ provisions the production host from `deploy/**` branches, and deploys `main`.
 
 Create a GitHub environment named `production` and add these environment
 secrets. Both the provisioning job and the deploy job use the same environment.
+`DEPLOY_PATH` and `DEPLOY_HEALTH_URL` are optional environment variables
+(`vars`), not secrets.
 
 Workflow triggers:
 
@@ -175,13 +183,14 @@ Workflow triggers:
 - pushes to `deploy/**`: run checks, then provision the production host.
 - pushes to `main`: run checks, then deploy the application to production.
 
-| Secret               | Meaning                                 |
-| -------------------- | --------------------------------------- |
-| `DEPLOY_HOST`        | Hostname or IP of the production server |
-| `DEPLOY_USER`        | SSH user used for deployment            |
-| `DEPLOY_SSH_KEY`     | Private SSH key for that user           |
-| `DEPLOY_KNOWN_HOSTS` | Known hosts entry for the target        |
-| `DEPLOY_PATH`        | Optional; defaults to `/var/www/login`  |
+| Setting              | Meaning                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| `DEPLOY_HOST`        | Hostname or IP of the production server (secret)                                                  |
+| `DEPLOY_USER`        | SSH user used for deployment; the deploy uses this account and does not create one (secret)       |
+| `DEPLOY_SSH_KEY`     | Private SSH key for that user (secret)                                                            |
+| `DEPLOY_KNOWN_HOSTS` | Known hosts entry for the target (secret)                                                         |
+| `DEPLOY_PATH`        | Optional variable; defaults to `/var/www/login`                                                   |
+| `DEPLOY_HEALTH_URL`  | Optional variable; public `/up` URL checked after deploy. When unset, the health check is skipped |
 
 Optionally set the environment protection rules to require manual approval
 before deployment. The workflow does not run on pull requests.
@@ -195,14 +204,15 @@ reached `main`.
 1. Provision the host with one of the two options above. If using the
    `deploy/**` workflow, push a dedicated `deploy/provision-host` branch and
    approve the `production` environment run.
-2. Create the deploy user and shared directories if they do not already exist.
+2. Create the shared directories if they do not already exist.
 3. Create `shared/.env` with production values.
 4. Create an empty `shared/database/database.sqlite`.
 5. Configure GitHub environment secrets.
 6. Merge to `main`, or run the workflow manually only if it is extended with
    `workflow_dispatch`.
-7. Watch the deploy logs. The playbook ends with a health check against
-   `/up`.
+7. Watch the deploy logs. When `DEPLOY_HEALTH_URL` is set, the playbook ends
+   with a health check against that URL (typically `/up`); otherwise the check
+   is skipped.
 
 ## Subsequent deployments
 
@@ -224,7 +234,7 @@ Every push to `main` that passes CI deploys the merge commit. The playbook:
 The playbook keeps prior releases. To roll back application code:
 
 ```bash
-ssh deploy@host
+ssh <ssh-user>@host
 cd /var/www/login
 ls -1dt releases/*
 ln -sfn /var/www/login/releases/<previous-release> current

@@ -9,7 +9,10 @@ shared_database_path: '{{ deploy_path }}/shared/database/database.sqlite'
 shared_backup_path: '{{ deploy_path }}/shared/backups'
 releases_path: '{{ deploy_path }}/releases'
 current_link: '{{ deploy_path }}/current'
-health_url: 'https://example.example.tld/up'
+# Optional. When empty, the post-deploy health check is skipped. Set this to
+# the public URL of the application's /up endpoint (for example via the
+# DEPLOY_HEALTH_URL GitHub variable).
+health_url: ''
 php_fpm_service: php8.5-fpm
 queue_service: login-queue
 reverb_service: login-reverb
@@ -17,5 +20,7 @@ nginx_service: nginx
 php_socket: /run/php/php8.5-fpm.sock
 app_domain: example.example.tld
 manage_nginx: false
-deploy_user: deploy
+# Defaults to the account used to SSH into the target. Override this only if
+# the application should run as a different, already-created user.
+deploy_user: '{{ ansible_user_id }}'
 deploy_group: www-data
