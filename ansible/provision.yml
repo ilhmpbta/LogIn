@@ -111,18 +111,3 @@
         loop:
             - php8.5-fpm
             - nginx
-
-      - name: Report installed versions
-        ansible.builtin.shell: |
-            php -v | head -n 1
-            composer --version
-            node --version
-            npm --version
-            sqlite3 --version
-            nginx -v
-        register: versions
-        changed_when: false
-
-      - name: Show installed versions
-        ansible.builtin.debug:
-            var: versions.stdout_lines
