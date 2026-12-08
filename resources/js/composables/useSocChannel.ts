@@ -15,6 +15,8 @@ interface LogIngestedPayload {
 export interface UseSocChannelOptions {
     maxLogs?: number;
     maxIncidents?: number;
+    initialLogs?: NormalizedLog[];
+    initialIncidents?: IncidentTriggeredData[];
 }
 
 export interface UseSocChannelReturn {
@@ -30,11 +32,56 @@ const logs = ref<NormalizedLog[]>([]);
 const incidents = ref<IncidentTriggeredData[]>([]);
 const paused = ref(false);
 
+const mergeLogs = (
+    persisted: NormalizedLog[],
+    current: NormalizedLog[],
+    maxEntries: number,
+): NormalizedLog[] => {
+    const merged = new Map<string, NormalizedLog>();
+    for (const log of [...persisted, ...current]) {
+        merged.set(log.id, log);
+    }
+
+    return [...merged.values()]
+        .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+        .slice(-maxEntries);
+};
+
+const mergeIncidents = (
+    persisted: IncidentTriggeredData[],
+    current: IncidentTriggeredData[],
+    maxEntries: number,
+): IncidentTriggeredData[] => {
+    const merged = new Map<string, IncidentTriggeredData>();
+    for (const incident of [...persisted, ...current]) {
+        // Live updates are more recent when the same incident arrives twice.
+        merged.set(incident.incident_id, incident);
+    }
+
+    return [...merged.values()]
+        .sort((a, b) => b.first_seen.localeCompare(a.first_seen))
+        .slice(0, maxEntries);
+};
+
 export function useSocChannel(
     options: UseSocChannelOptions = {},
 ): UseSocChannelReturn {
     const maxLogs = options.maxLogs ?? 5_000;
     const maxIncidents = options.maxIncidents ?? 100;
+    const initialLogs = options.initialLogs ?? [];
+    const initialIncidents = options.initialIncidents ?? [];
+
+    if (
+        !demoMode.value &&
+        (initialLogs.length > 0 || initialIncidents.length > 0)
+    ) {
+        logs.value = mergeLogs(initialLogs, logs.value, maxLogs);
+        incidents.value = mergeIncidents(
+            initialIncidents,
+            incidents.value,
+            maxIncidents,
+        );
+    }
 
     const { echo, isConnected: echoIsConnected } = useEcho();
     const simulation = useAttackSimulation();
@@ -75,22 +122,18 @@ export function useSocChannel(
             .listen('.LogIngested', (payload: LogIngestedPayload) => {
                 if (paused.value) return;
 
-                const next = [...logs.value, payload.log];
-                logs.value =
-                    next.length > maxLogs
-                        ? next.slice(next.length - maxLogs)
-                        : next;
+                logs.value = mergeLogs([payload.log], logs.value, maxLogs);
             });
 
         // Public channel: soc-incidents
         instance
             .channel('soc-incidents')
             .listen('.IncidentTriggered', (payload: IncidentTriggeredData) => {
-                const next = [payload, ...incidents.value];
-                incidents.value =
-                    next.length > maxIncidents
-                        ? next.slice(0, maxIncidents)
-                        : next;
+                incidents.value = mergeIncidents(
+                    [payload],
+                    incidents.value,
+                    maxIncidents,
+                );
             });
     };
 
@@ -102,20 +145,16 @@ export function useSocChannel(
         unsubSimLog = simulation.onLog((log: NormalizedLog) => {
             if (paused.value) return;
 
-            const next = [...logs.value, log];
-            logs.value =
-                next.length > maxLogs
-                    ? next.slice(next.length - maxLogs)
-                    : next;
+            logs.value = mergeLogs([log], logs.value, maxLogs);
         });
 
         unsubSimIncident = simulation.onIncident(
             (incident: IncidentTriggeredData) => {
-                const next = [incident, ...incidents.value];
-                incidents.value =
-                    next.length > maxIncidents
-                        ? next.slice(0, maxIncidents)
-                        : next;
+                incidents.value = mergeIncidents(
+                    [incident],
+                    incidents.value,
+                    maxIncidents,
+                );
             },
         );
     };

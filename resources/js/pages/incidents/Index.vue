@@ -5,12 +5,18 @@ import IncidentTable, {
 } from '@/components/soc/IncidentTable.vue';
 import { Search } from '@lucide/vue';
 import { useSocChannel } from '@/composables/useSocChannel';
+import type { IncidentTriggeredData } from '@/types/soc';
 
-const { incidents, logs } = useSocChannel({ maxIncidents: 100 });
+const props = defineProps<{
+    incidents: IncidentTriggeredData[];
+}>();
 
-// Cold-mount loading — flips to false once the stream emits its first log.
-// `logs` is module-level, so this only fires on the very first visit.
-const isLoading = computed(() => logs.value.length === 0);
+const { incidents } = useSocChannel({
+    maxIncidents: 100,
+    initialIncidents: props.incidents,
+});
+
+const isLoading = computed(() => false);
 
 const searchQuery = ref('');
 const selectedSeverity = ref<string>('ALL');
