@@ -12,15 +12,15 @@
       - name: Require Ubuntu or Debian
         ansible.builtin.assert:
             that:
-                - ansible_os_family == 'Debian'
-                - ansible_distribution in ['Ubuntu', 'Debian']
+                - ansible_facts['os_family'] == 'Debian'
+                - ansible_facts['distribution'] in ['Ubuntu', 'Debian']
             fail_msg: 'This provisioning playbook supports Ubuntu and Debian only.'
 
       - name: Check the target architecture
         ansible.builtin.assert:
             that:
-                - ansible_architecture in ['x86_64', 'aarch64']
-            fail_msg: 'Unsupported architecture: {{ ansible_architecture }}'
+                - ansible_facts['architecture'] in ['x86_64', 'aarch64']
+            fail_msg: "Unsupported architecture: {{ ansible_facts['architecture'] }}"
 
   tasks:
       - name: Install repository prerequisites
@@ -41,30 +41,30 @@
       - name: Add the Ubuntu PHP repository
         ansible.builtin.command: add-apt-repository -y ppa:ondrej/php
         args:
-            creates: /etc/apt/sources.list.d/ondrej-ubuntu-php-{{ ansible_distribution_release }}.list
-        when: ansible_distribution == 'Ubuntu'
+            creates: /etc/apt/sources.list.d/ondrej-ubuntu-php-{{ ansible_facts['distribution_release'] }}.list
+        when: ansible_facts['distribution'] == 'Ubuntu'
 
       - name: Download the Debian PHP signing key
         ansible.builtin.get_url:
             url: https://packages.sury.org/php/apt.gpg
             dest: /usr/share/keyrings/sury-php.asc
             mode: '0644'
-        when: ansible_distribution == 'Debian'
+        when: ansible_facts['distribution'] == 'Debian'
 
       - name: Convert the Debian PHP signing key
         ansible.builtin.command:
             cmd: gpg --yes --dearmor --output {{ sury_php_key_path }} /usr/share/keyrings/sury-php.asc
             creates: '{{ sury_php_key_path }}'
-        when: ansible_distribution == 'Debian'
+        when: ansible_facts['distribution'] == 'Debian'
 
       - name: Configure the Debian PHP repository
         ansible.builtin.copy:
             dest: /etc/apt/sources.list.d/sury-php.list
-            content: "deb [signed-by={{ sury_php_key_path }}] https://packages.sury.org/php/ {{ ansible_distribution_release }} main\n"
+            content: "deb [signed-by={{ sury_php_key_path }}] https://packages.sury.org/php/ {{ ansible_facts['distribution_release'] }} main\n"
             owner: root
             group: root
             mode: '0644'
-        when: ansible_distribution == 'Debian'
+        when: ansible_facts['distribution'] == 'Debian'
 
       - name: Download the NodeSource signing key
         ansible.builtin.get_url:
@@ -100,8 +100,6 @@
                 - php8.5-bcmath
                 - php8.5-intl
                 - php8.5-zip
-                - php8.5-common
-                - php8.5-opcache
             state: present
             update_cache: true
 
@@ -113,18 +111,3 @@
         loop:
             - php8.5-fpm
             - nginx
-
-      - name: Report installed versions
-        ansible.builtin.shell: |
-            php -v | head -n 1
-            composer --version
-            node --version
-            npm --version
-            sqlite3 --version
-            nginx -v
-        register: versions
-        changed_when: false
-
-      - name: Show installed versions
-        ansible.builtin.debug:
-            var: versions.stdout_lines

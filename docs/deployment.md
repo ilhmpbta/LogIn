@@ -44,8 +44,11 @@ release. Never commit the real `shared/.env`.
 
 ## One-time host setup
 
-Run the provisioning playbook once from a machine with Ansible installed. It
-installs Nginx, PHP 8.5 and required extensions, Node 22, Composer, Git, and
+There are two ways to provision the host. They are equivalent; choose one.
+
+### Option A: run it from a machine with Ansible
+
+It installs Nginx, PHP 8.5 and required extensions, Node 22, Composer, Git, and
 SQLite, then enables PHP-FPM and Nginx:
 
 ```bash
@@ -53,6 +56,25 @@ ansible-playbook -i "$DEPLOY_HOST," -u "$DEPLOY_USER" --private-key ~/.ssh/deplo
 ```
 
 If your sudo user requires a password, add `--ask-become-pass`.
+
+### Option B: provision through GitHub Actions
+
+A push to any branch matching `deploy/**` runs the `Provision production host`
+job after CI passes. This job runs `ansible/provision.yml` against the
+`production` environment and does **not** deploy the application.
+
+Use this to validate a provisioning change before merging it to `main`:
+
+```bash
+git switch -c deploy/provision-host
+git add ansible/provision.yml .github/workflows/tests.yml docs/deployment.md
+git commit -m "chore(deploy): provision production host"
+git push -u origin deploy/provision-host
+```
+
+Configure the `production` environment to require reviewer approval. This makes
+the provision run an explicit, audited production action. Do not push unrelated
+changes to a `deploy/**` branch.
 
 The provisioning playbook does not create SSH users, secrets, firewall rules,
 or the production Nginx virtual host. Create the deploy user and directory
@@ -141,10 +163,17 @@ against production until the impact is understood.
 
 ## GitHub Actions setup
 
-The `.github/workflows/tests.yml` workflow runs checks on pull requests and deploys from `main`.
+The `.github/workflows/tests.yml` workflow runs checks on pull requests,
+provisions the production host from `deploy/**` branches, and deploys `main`.
 
 Create a GitHub environment named `production` and add these environment
-secrets:
+secrets. Both the provisioning job and the deploy job use the same environment.
+
+Workflow triggers:
+
+- pull requests to `main`: run checks only.
+- pushes to `deploy/**`: run checks, then provision the production host.
+- pushes to `main`: run checks, then deploy the application to production.
 
 | Secret               | Meaning                                 |
 | -------------------- | --------------------------------------- |
@@ -163,7 +192,9 @@ reached `main`.
 
 ## First deployment
 
-1. Run `ansible/provision.yml` against the host.
+1. Provision the host with one of the two options above. If using the
+   `deploy/**` workflow, push a dedicated `deploy/provision-host` branch and
+   approve the `production` environment run.
 2. Create the deploy user and shared directories if they do not already exist.
 3. Create `shared/.env` with production values.
 4. Create an empty `shared/database/database.sqlite`.
