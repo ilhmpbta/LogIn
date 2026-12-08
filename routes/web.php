@@ -1,15 +1,20 @@
 <?php
 
+use App\Http\Controllers\Soc\DashboardController;
+use App\Http\Controllers\Soc\IncidentController;
+use App\Http\Controllers\Soc\LogController;
+use App\Http\Controllers\Soc\RuleController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
-    Route::inertia('incidents', 'incidents/Index')->name('incidents.index');
-    Route::inertia('incidents/{id}', 'incidents/Show')->name('incidents.show');
-    Route::inertia('logs', 'logs/Index')->name('logs.index');
-    Route::inertia('rules', 'rules/Index')->name('rules.index');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::get('incidents', [IncidentController::class, 'index'])->name('incidents.index');
+    Route::get('incidents/{incident}', [IncidentController::class, 'show'])->name('incidents.show');
+    Route::get('logs', LogController::class)->name('logs.index');
+    Route::get('rules', [RuleController::class, 'index'])->name('rules.index');
+    Route::patch('rules/{rule}', [RuleController::class, 'toggle'])->name('rules.toggle');
 });
 
 require __DIR__.'/settings.php';
