@@ -81,7 +81,7 @@ changes to a `deploy/**` branch.
 
 The provisioning playbook does not create SSH users, secrets, firewall rules,
 or the production Nginx virtual host. Create the shared directory layout. The
-SSH user in `DEPLOY_USER` is used by default; no separate `deploy` account is
+The SSH user in `DEPLOY_USER` is passed to the deployment as `deploy_user`; no separate `deploy` account is
 required unless you explicitly set `deploy_user`:
 
 ```bash

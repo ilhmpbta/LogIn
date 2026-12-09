@@ -22,6 +22,12 @@
             - systemctl
             - curl
 
+      - name: Require an explicit deployment user
+        ansible.builtin.assert:
+            that:
+                - deploy_user | length > 0
+            fail_msg: 'deploy_user is empty. Pass -e deploy_user=<account> or set it in the inventory (the CI workflow passes DEPLOY_USER).'
+
       - name: Verify the deployment user exists
         ansible.builtin.command: 'getent passwd {{ deploy_user }}'
         changed_when: false
