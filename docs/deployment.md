@@ -208,8 +208,16 @@ reached `main`.
 3. Create `shared/.env` with production values.
 4. Create an empty `shared/database/database.sqlite`.
 5. Configure GitHub environment secrets.
-6. Merge to `main`, or run the workflow manually only if it is extended with
-   `workflow_dispatch`.
+6. Merge to `main`, or dispatch the workflow manually from a branch that
+   contains the fix under test:
+
+    ```bash
+    gh workflow run CI/CD --ref <branch>
+    ```
+
+    A manual dispatch runs the deploy job against that branch's code. The
+    provisioning job does not run for manual dispatches.
+
 7. Watch the deploy logs. When `DEPLOY_HEALTH_URL` is set, the playbook ends
    with a health check against that URL (typically `/up`); otherwise the check
    is skipped.

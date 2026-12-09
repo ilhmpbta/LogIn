@@ -78,6 +78,8 @@
               chown '{{ deploy_user }}:{{ deploy_group }}' "$backup"
               chmod 660 "$backup"
             fi
+        args:
+            executable: /bin/bash
         changed_when: true
 
       - name: Check out the requested release
@@ -185,6 +187,8 @@
             set -euo pipefail
             ln -sfn "{{ release_path }}" "{{ deploy_path }}/current.next"
             mv -Tf "{{ deploy_path }}/current.next" "{{ release_link }}"
+        args:
+            executable: /bin/bash
         changed_when: true
 
       - name: Install queue worker systemd unit
@@ -248,6 +252,8 @@
               | sort -rn \
               | awk 'NR > {{ keep_releases }} { print substr($0, index($0,$2)) }' \
               | xargs -r rm -rf
+        args:
+            executable: /bin/bash
         changed_when: true
 
       - name: Skip the health check when no health_url is configured
