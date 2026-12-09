@@ -22,5 +22,5 @@ app_domain: example.example.tld
 manage_nginx: false
 # Defaults to the account used to SSH into the target. Override this only if
 # the application should run as a different, already-created user.
-deploy_user: '{{ ansible_user_id }}'
+deploy_user: '{{ ansible_user }}'
 deploy_group: www-data
