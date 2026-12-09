@@ -212,11 +212,14 @@ reached `main`.
    contains the fix under test:
 
     ```bash
-    gh workflow run CI/CD --ref <branch>
+    gh workflow run CI/CD --ref <branch> -f action=deploy
     ```
 
-    A manual dispatch runs the deploy job against that branch's code. The
-    provisioning job does not run for manual dispatches.
+    A manual dispatch runs the chosen job (`deploy` or `provision`) against the
+    selected branch. Dispatching `provision` re-applies the host provisioning;
+    dispatching `deploy` deploys that branch's code. Note that GitHub only
+    exposes `workflow_dispatch` once the version of the workflow containing it
+    exists on the default branch.
 
 7. Watch the deploy logs. When `DEPLOY_HEALTH_URL` is set, the playbook ends
    with a health check against that URL (typically `/up`); otherwise the check
