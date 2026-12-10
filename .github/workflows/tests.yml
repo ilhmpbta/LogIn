@@ -152,7 +152,7 @@ jobs:
           set -euo pipefail
           test -n "$DEPLOY_HOST"
           test -n "$DEPLOY_USER"
-          extra_vars=(-e "deploy_ref=${GITHUB_SHA}" -e "deploy_path=${DEPLOY_PATH:-/var/www/login}")
+          extra_vars=(-e "deploy_ref=${GITHUB_SHA}" -e "deploy_path=${DEPLOY_PATH:-/var/www/login}" -e "deploy_user=${DEPLOY_USER}")
           if [ -n "${DEPLOY_HEALTH_URL:-}" ]; then
             extra_vars+=(-e "health_url=${DEPLOY_HEALTH_URL}")
           fi

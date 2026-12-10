@@ -4,11 +4,19 @@
   gather_facts: true
   become: true
   vars:
-      release_name: "{{ lookup('pipe', 'date +%Y%m%d%H%M%S') }}-{{ deploy_ref | default('main') | truncate(7, true, '') }}"
-      release_path: '{{ releases_path }}/{{ release_name }}'
       release_link: '{{ deploy_path }}/current'
 
   pre_tasks:
+      # Compute the release name once so every task sees the same path.
+      # (Templating a pipe lookup inside play vars would re-evaluate it per use.)
+      - name: Pin the release name for this run
+        ansible.builtin.set_fact:
+            release_name: "{{ now(utc=true, fmt='%Y%m%d%H%M%S') }}-{{ deploy_ref | default('main') | truncate(7, true, '') }}"
+
+      - name: Pin the release path for this run
+        ansible.builtin.set_fact:
+            release_path: '{{ releases_path }}/{{ release_name }}'
+
       - name: Check required commands
         ansible.builtin.shell: 'command -v {{ item }}'
         changed_when: false
@@ -21,6 +29,12 @@
             - sqlite3
             - systemctl
             - curl
+
+      - name: Require an explicit deployment user
+        ansible.builtin.assert:
+            that:
+                - deploy_user | length > 0
+            fail_msg: 'deploy_user is empty. Pass -e deploy_user=<account> or set it in the inventory (the CI workflow passes DEPLOY_USER).'
 
       - name: Verify the deployment user exists
         ansible.builtin.command: 'getent passwd {{ deploy_user }}'
@@ -91,6 +105,18 @@
             accept_hostkey: true
         become: true
         become_user: '{{ deploy_user }}'
+
+      - name: Verify the release directory exists
+        ansible.builtin.stat:
+            path: '{{ release_path }}'
+        register: release_dir
+
+      - name: Require the release directory before linking
+        ansible.builtin.assert:
+            that:
+                - release_dir.stat.exists
+                - release_dir.stat.isdir
+            fail_msg: 'The checkout directory {{ release_path }} does not exist after checkout.'
 
       - name: Link shared environment
         ansible.builtin.file:

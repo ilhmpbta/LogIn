@@ -81,7 +81,7 @@ changes to a `deploy/**` branch.
 
 The provisioning playbook does not create SSH users, secrets, firewall rules,
 or the production Nginx virtual host. Create the shared directory layout. The
-SSH user in `DEPLOY_USER` is used by default; no separate `deploy` account is
+The SSH user in `DEPLOY_USER` is passed to the deployment as `deploy_user`; no separate `deploy` account is
 required unless you explicitly set `deploy_user`:
 
 ```bash
@@ -284,3 +284,55 @@ Then sign in and confirm:
 - the incident page shows persisted agent steps;
 - `/rules` toggles persist after refresh;
 - the browser console has no WebSocket or CSP errors.
+
+## Post-deployment steps (first deploy only)
+
+The deploy playbook migrates the database but does **not** seed it, and it
+does **not** configure an Nginx virtual host. After the first deployment, on
+the target host as the deploy user (or with sudo where noted):
+
+1. Sign in is not possible yet — the seeder has not run. Seed once:
+
+    ```bash
+    cd /var/www/login/current
+    php artisan db:seed --force
+    ```
+
+    This creates the demo account `soc@login.test` / `password` and the default
+    detection rules. The seeder is idempotent (rules are matched by `rule_id`),
+    so re-running it is safe.
+
+2. Change the demo password immediately (tinker), or create your own account
+   before exposing the host:
+
+    ```bash
+    php artisan tinker
+    ```
+
+3. Install the Nginx virtual host so the app answers on port 80/443. The
+   deploy playbook does not manage one by default. Copy
+   `ansible/templates/nginx-login.conf.j2`, replace `example.example.tld`
+   (or use `default_server` for a bare-IP install), set the correct
+   `fastcgi_pass` socket (`ls /run/php/`), enable it, and reload nginx:
+
+    ```bash
+    sudo cp /etc/nginx/sites-available/login.conf /etc/nginx/sites-available/login.conf.bak
+    sudo nginx -t && sudo systemctl reload nginx
+    ```
+
+    To have the playbook manage the vhost instead, set `app_domain` (and
+    `php_socket` if it differs) in `group_vars/all.yml` and set
+    `manage_nginx: true` before deploying.
+
+4. Point `APP_URL` in `/var/www/login/shared/.env` at the real URL and confirm
+   `APP_KEY` is set; then run `php artisan config:cache` if it was not
+   rebuilt by the deployment.
+
+5. Verify end to end: `curl -fsS http://<host>/up`, then sign in at the app
+   URL and confirm the dashboard, `/logs`, `/incidents`, and `/rules` render
+   and that Reverb pushes live updates (`systemctl status login-reverb
+login-queue`).
+
+6. If agents should be allowed to block IPs, the server also needs the
+   `/usr/local/bin/logIn-block-ip` firewall wrapper (installed separately,
+   not by the deploy).

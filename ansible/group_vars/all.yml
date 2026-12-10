@@ -20,7 +20,8 @@ nginx_service: nginx
 php_socket: /run/php/php8.5-fpm.sock
 app_domain: example.example.tld
 manage_nginx: false
-# Defaults to the account used to SSH into the target. Override this only if
-# the application should run as a different, already-created user.
-deploy_user: '{{ ansible_user }}'
+# Required: the account the application runs as and owns the release.
+# The GitHub Actions deploy passes this explicitly (= DEPLOY_USER). When
+# running by hand, set it in the inventory or with -e deploy_user=<account>.
+deploy_user: ''
 deploy_group: www-data
