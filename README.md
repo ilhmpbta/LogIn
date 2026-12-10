@@ -1,29 +1,78 @@
-# LogIn
+# LacakWaskitha - SmartLog App
 
-> This repo is based on Laravel + Vue Starter Kit
+## Kelompok 2
 
-## Introduction
+| No | Nama | NRP |
+|----|------|-----|
+| 1  | Joaquin Fairuz Nawfal Ismono | 5025241106 |
+| 2  | Muhammad Zahran Rizki Primanda | 5025241107 |
+| 3  | Hasan Abdurrahman | 5025241114 |
+| 4  | Bintang Ilham Pabeta | 5025241152 |
+| 5  | Felix Aldorino | 5025241162 |
 
-Vue starter kit provides a robust, modern starting point for building Laravel applications with a Vue frontend using [Inertia](https://inertiajs.com).
+## Overview
 
-Inertia allows you to build modern, single-page Vue applications using classic server-side routing and controllers. This lets you enjoy the frontend power of Vue combined with the incredible backend productivity of Laravel and lightning-fast Vite compilation.
+**LacakWaskitha** adalah aplikasi **Autonomous SOC Analyst / Agentic AI SIEM** berbasis **Laravel 13**, **Vue 3 (Inertia.js)**, **Laravel Reverb**, dan **Prism PHP**. Aplikasi ini bertujuan untuk memantau keamanan infrastruktur sistem secara *real-time/live*, dengan mendeteksi serangan melalui ruleset berbasis *threshold* dan *time-window* untuk menentukan tingkat bahaya serangan tersebut , serta melakukan investigasi secara otomatis dan melakukan mitigasi terhadap insiden tersebut menggunakan bantuan **AI Agent**.
 
-This Vue starter kit utilizes Vue 3 and the Composition API, TypeScript, Tailwind, and the [shadcn-vue](https://www.shadcn-vue.com) component library.
+| # | Fungsi Utama | Deskripsi Singkat | Lokasi |
+|---|---|---|---|
+| 1 | Log Ingestion & Parsing | Terima log via API (`ingest`/`telemetry`) & CLI `tail:log` | [§1](#1-log-ingestion--parser-api--cli) · [`routes/api.php`](routes/api.php) |
+| 2 | Correlation Engine | Evaluasi *threshold* rule & picu insiden otomatis | [§2](#2-mesin-korelasi-deterministik) · [`CorrelationEngine.php`](app/Services/Correlation/CorrelationEngine.php) |
+| 3 | ReAct AI Agent & Tools | Investigasi otonom, cek firewall, & blokir IP penyerang | [§3](#3-react-ai-agent--mitigasi-otomatis) · [`AnalyzeIncidentJob.php`](app/Jobs/AnalyzeIncidentJob.php) |
+| 4 | Real-Time SOC Dashboard | Streaming log, insiden, *thought stream* AI, & manajemen rule | [§4](#4-dashboard-real-time--keamanan-akun) · [`routes/web.php`](routes/web.php) |
 
-## Official Documentation
+---
 
-Documentation for all Laravel starter kits can be found on the [Laravel website](https://laravel.com/docs/starter-kits).
+## Setup
 
-## Contributing
+**Membutuhkan  PHP 8.5**
 
-Thank you for considering contributing to our starter kit! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate:fresh --seed
+php artisan serve
+```
 
-All contributions to the Starter Kits from now on should be made through [Maestro](https://github.com/laravel/maestro).
+`.env` minimal:
 
-## Code of Conduct
+```dotenv
+APP_NAME=LogIn
+APP_URL=http://localhost:8000
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+DB_CONNECTION=sqlite
+BROADCAST_CONNECTION=reverb
+QUEUE_CONNECTION=database
 
-## License
+APP_AGENT_SECRET=ganti-dengan-token-rahasia-anda
 
-The Laravel + Vue starter kit is open-sourced software licensed under the MIT license.
+OPENAI_API_KEY=<isi-dengan-api-key-asli>
+OPENAI_URL=https://senopati.lab-alpro.com/llm-gateway/v1
+OPENAI_MODEL="qwen3:14b"
+
+REVERB_APP_ID=login-app
+REVERB_APP_KEY=login-key
+REVERB_APP_SECRET=login-secret
+REVERB_HOST=localhost
+REVERB_PORT=8080
+REVERB_SCHEME=http
+
+VITE_REVERB_APP_KEY="${REVERB_APP_KEY}"
+VITE_REVERB_HOST="${REVERB_HOST}"
+VITE_REVERB_PORT="${REVERB_PORT}"
+VITE_REVERB_SCHEME="${REVERB_SCHEME}"
+```
+
+Jalankan seluruh layanan pada terminal terpisah:
+
+```bash
+# Web server & Vite HMR
+composer dev
+
+# Queue worker 
+php artisan queue:work --queue=ingestion,correlation,agents --sleep=1 --tries=3 --timeout=60
+
+# Laravel Reverb
+php artisan reverb:start
+```
