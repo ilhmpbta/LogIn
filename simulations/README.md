@@ -1,4 +1,4 @@
-# LogIn simulator and demo utilities
+# LacakWaskitha simulator and demo utilities
 
 This directory contains local tooling for generating security telemetry, preparing a clean demo database, and installing the local firewall block helper used by the agent.
 

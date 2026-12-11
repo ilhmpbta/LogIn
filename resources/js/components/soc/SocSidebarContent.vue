@@ -83,7 +83,7 @@ function handleLogout() {
                 </div>
                 <div v-if="!collapsed" class="truncate">
                     <span class="block text-base font-bold tracking-tight"
-                        >LogIn SOC</span
+                        >LacakWaskitha</span
                     >
                     <span
                         class="block font-mono text-[10px] tracking-wider text-emerald-600 uppercase dark:text-emerald-400"

@@ -1,5 +1,5 @@
 ---
-- name: Provision LogIn host packages
+- name: Provision LacakWaskitha host packages
   hosts: all
   gather_facts: true
   become: true

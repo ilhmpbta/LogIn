@@ -21,7 +21,7 @@ class DatabaseSeeder extends Seeder
         User::updateOrCreate(
             ['email' => 'soc@login.test'],
             [
-                'name' => 'LogIn - Kelompok 2',
+                'name' => 'LacakWaskitha - Kelompok 2',
                 'password' => Hash::make('password'),
                 'email_verified_at' => now(),
             ]
