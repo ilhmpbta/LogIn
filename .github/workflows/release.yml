@@ -53,6 +53,9 @@ jobs:
           php-version: '8.5'
           tools: composer:v2
           coverage: none
+          # The lockfile's platform requirements; Windows PHP images do not
+          # enable all of these by default.
+          extensions: fileinfo, mbstring, curl, openssl, dom, xml, tokenizer, ctype, filter, hash, session, phar, pdo_sqlite, iconv, libxml, xmlwriter, simplexml, intl, zip
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

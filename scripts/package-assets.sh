@@ -107,9 +107,9 @@ fi
 
 [[ -n "$BINARY_PATH" && -f "$BINARY_PATH" ]] || { echo "FrankenPHP binary not found in $PHP_ASSET" >&2; exit 1; }
 
-# macOS quarantines freshly downloaded binaries, which blocks execution until
-# the attribute is cleared; check the architecture explicitly so a mismatch
-# fails the build loudly instead of at runtime.
+# curl downloads without the executable bit, and macOS quarantines freshly
+# downloaded binaries; both break execution until fixed.
+chmod 0755 "$BINARY_PATH"
 if command -v xattr >/dev/null 2>&1; then
     xattr -d com.apple.quarantine "$BINARY_PATH" >/dev/null 2>&1 || true
 fi
