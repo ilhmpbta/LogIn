@@ -26,6 +26,10 @@ Electron shell (src/main.mjs)
 - Data lives outside the install: `%APPDATA%\LacakWaskitha` (Windows) and
   `~/Library/Application Support/LacakWaskitha` (macOS). Edit `.env` there to
   change ports, database location, or LLM credentials, then restart the app.
+- Closing the window hides it and keeps monitoring in the tray; the tray exposes
+  Show, LLM settings, open logs/data folder, and Quit. On first run, and any time
+  `OPENAI_API_KEY` is empty, the LLM settings window opens before the main
+  window.
 - `src/preload.mjs` exposes sidecar status to the renderer on `window.lacakwaskitha`.
 - Sidecars bind to loopback only. There is no scheduler sidecar: the app
   registers no scheduled commands (`routes/console.php` has none to schedule).
@@ -68,8 +72,9 @@ is deferred; see `lacakwaskitha-desktop-packaging.md` for the decision record.
 - LLM credentials come from `OPENAI_API_KEY` / `OPENAI_URL` / `OPENAI_MODEL` in
   the data-dir `.env`; without them the agent's steps fail and incidents stay
   `ANALYZING`.
-- Agent remediation is **recommendations-only** in this release: the desktop
-  runtime does not ship the `/usr/local/bin/logIn-block-ip` firewall wrapper, so
-  the agent never modifies the host firewall. Turning the `block_ip` tool into an
-  explicit recommendation (rather than a failed tool call) is a follow-up change
-  and needs the incident status mapping decided first.
+- Agent remediation is **recommendations-only**: the shipped `.env` sets
+  `APP_FIREWALL_ENABLED=false`, so the agent loop does not offer the `block_ip`
+  tool at all and instead states which IP should be blocked, for how long, and
+  why. The server deployment keeps containment enabled
+  (`APP_FIREWALL_ENABLED=true`, the default) and ships its firewall wrapper
+  separately.

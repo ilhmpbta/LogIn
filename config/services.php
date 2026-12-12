@@ -43,4 +43,10 @@ return [
         'tail_running' => env('LOG_TAIL_RUNNING', true),
     ],
 
+    'agent' => [
+        // Desktop builds disable this so the agent recommends containment
+        // instead of modifying the host firewall.
+        'firewall_enabled' => env('APP_FIREWALL_ENABLED', true),
+    ],
+
 ];
