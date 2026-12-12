@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate simulated security telemetry for the LogIn ingestion API."""
+"""Generate simulated security telemetry for the LacakWaskitha ingestion API."""
 
 import argparse
 import json
@@ -123,7 +123,7 @@ def handle_error(status, body, base_url):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate simulated LogIn security telemetry.")
+    parser = argparse.ArgumentParser(description="Generate simulated LacakWaskitha security telemetry.")
     parser.add_argument("--base-url", default=os.getenv("APP_URL", "http://localhost:8000"))
     parser.add_argument("--token", default=os.getenv("APP_AGENT_SECRET"))
     parser.add_argument("--scenario", choices=SCENARIOS, default="ssh-brute")

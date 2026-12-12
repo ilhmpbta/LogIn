@@ -36,7 +36,7 @@ defineProps<{
                 </div>
                 <div>
                     <span class="block text-lg font-bold tracking-tight"
-                        >LogIn SOC</span
+                        >LacakWaskitha</span
                     >
                     <span
                         class="block font-mono text-[10px] tracking-wider text-emerald-600 uppercase dark:text-emerald-400"
@@ -98,9 +98,9 @@ defineProps<{
                 <p
                     class="text-base leading-relaxed text-muted-foreground sm:text-lg"
                 >
-                    LogIn ingests, correlates, and autonomously mitigates
-                    infrastructure threats in real-time using deterministic rule
-                    engines and ReAct AI agents.
+                    LacakWaskitha ingests, correlates, and autonomously
+                    mitigates infrastructure threats in real-time using
+                    deterministic rule engines and ReAct AI agents.
                 </p>
                 <div class="flex items-center justify-center gap-4 pt-4">
                     <Link
@@ -120,7 +120,7 @@ defineProps<{
                         <ArrowRight class="h-4 w-4" />
                     </Link>
                     <a
-                        href="https://github.com/ilhmpbta/LogIn"
+                        href="https://github.com/ilhmpbta/LacakWaskitha"
                         target="_blank"
                         rel="noreferrer"
                         class="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-6 py-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
@@ -233,7 +233,7 @@ defineProps<{
                         Architecture & Data Flow
                     </h2>
                     <p class="text-xl font-bold text-foreground">
-                        How LogIn Processes Threats in Milliseconds
+                        How LacakWaskitha Processes Threats in Milliseconds
                     </p>
                 </div>
                 <div class="grid grid-cols-1 gap-4 pt-4 md:grid-cols-5">
@@ -314,7 +314,7 @@ defineProps<{
         <footer
             class="flex h-16 items-center justify-between border-t border-border bg-card/50 px-8 text-xs text-muted-foreground backdrop-blur-md"
         >
-            <div>&copy; 2026 LogIn SOC. All rights reserved.</div>
+            <div>&copy; 2026 LacakWaskitha. All rights reserved.</div>
             <div class="flex items-center gap-4">
                 <span class="font-mono text-[11px]"
                     >System Status: Operational</span

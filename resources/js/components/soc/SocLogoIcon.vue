@@ -22,14 +22,6 @@ defineProps<{ title?: string; description?: string }>();
                         >
                             <Shield class="h-7 w-7" />
                         </div>
-                        <!-- <span
-                            class="text-lg font-bold tracking-tight text-foreground"
-                            >LogIn</span
-                        > -->
-                        <!-- <span
-                            class="font-mono text-[10px] tracking-wider text-emerald-600 uppercase dark:text-emerald-400"
-                            >Agentic AI SIEM</span
-                        > -->
                     </Link>
                     <div class="space-y-2 text-center">
                         <h1 class="text-xl font-medium">{{ title }}</h1>

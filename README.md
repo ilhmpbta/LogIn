@@ -1,4 +1,4 @@
-# LogIn
+# LacakWaskitha
 
 > This repo is based on Laravel + Vue Starter Kit
 

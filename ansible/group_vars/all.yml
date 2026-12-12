@@ -1,5 +1,5 @@
 ---
-deploy_repo: https://github.com/ilhmpbta/LogIn.git
+deploy_repo: https://github.com/ilhmpbta/LacakWaskitha.git
 deploy_ref: main
 deploy_path: /var/www/login
 keep_releases: 5

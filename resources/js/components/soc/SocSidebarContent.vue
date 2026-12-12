@@ -83,7 +83,7 @@ function handleLogout() {
                 </div>
                 <div v-if="!collapsed" class="truncate">
                     <span class="block text-base font-bold tracking-tight"
-                        >LogIn SOC</span
+                        >LacakWaskitha</span
                     >
                     <span
                         class="block font-mono text-[10px] tracking-wider text-emerald-600 uppercase dark:text-emerald-400"
@@ -201,7 +201,7 @@ function handleLogout() {
                             {{ authUser?.name || 'SOC Operator' }}
                         </div>
                         <div class="truncate text-[10px] text-muted-foreground">
-                            {{ authUser?.email || 'soc@login.test' }}
+                            {{ authUser?.email || 'soc@lacakwaskitha.test' }}
                         </div>
                     </div>
                 </button>
@@ -213,7 +213,7 @@ function handleLogout() {
                             {{ authUser?.name || 'SOC Operator' }}
                         </p>
                         <p class="text-xs leading-none text-muted-foreground">
-                            {{ authUser?.email || 'soc@login.test' }}
+                            {{ authUser?.email || 'soc@lacakwaskitha.test' }}
                         </p>
                     </div>
                 </DropdownMenuLabel>

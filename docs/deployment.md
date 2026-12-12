@@ -298,7 +298,7 @@ the target host as the deploy user (or with sudo where noted):
     php artisan db:seed --force
     ```
 
-    This creates the demo account `soc@login.test` / `password` and the default
+    This creates the demo account `soc@lacakwaskitha.test` / `password` and the default
     detection rules. The seeder is idempotent (rules are matched by `rule_id`),
     so re-running it is safe.
 
