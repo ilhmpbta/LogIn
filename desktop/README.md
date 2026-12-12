@@ -55,6 +55,20 @@ Electron shell (src/main.mjs)
     Windows WebView2: Electron bundles its own Chromium runtime, so the NSIS
     installer has no WebView2 dependency.
 
+## Obtaining builds from CI
+
+`.github/workflows/release.yml` builds the installers on GitHub Actions. Two ways
+to get them:
+
+- **Workflow run artifacts (no tag needed):** run the `Release` workflow manually
+  (`gh workflow run Release --ref main -f tag=v0.1.0`) and download
+  `lacakwaskitha-mac-arm64` / `lacakwaskitha-windows-x86_64` from the run's
+  summary (kept 14 days).
+- **Draft GitHub Release:** the same run also attaches the installers plus
+  `SHA256SUMS.txt` to a draft release with the given tag; publish it when ready.
+
+Pushing a `v*` tag runs the same workflow automatically against that commit.
+
 ## Installers
 
 | Platform | Artifact                                   | Signing                                                                                                |

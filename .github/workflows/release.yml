@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     name: Build ${{ matrix.label }} installers
@@ -85,6 +89,14 @@ jobs:
         working-directory: desktop/dist
         shell: bash
         run: shasum -a 256 * | tee SHA256SUMS.txt
+
+      - name: Upload installers as run artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lacakwaskitha-${{ matrix.target }}
+          path: desktop/dist/*
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Publish to the GitHub release
         if: env.TAG_NAME != ''
