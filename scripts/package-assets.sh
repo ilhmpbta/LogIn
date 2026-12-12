@@ -39,7 +39,7 @@ case "$TARGET" in
         PHP_EXE="frankenphp"
         ;;
     windows-x86_64)
-        PHP_ASSET="frankenphp-windows-x86_64"
+        PHP_ASSET="frankenphp-windows-x86_64.zip"
         PHP_EXE="frankenphp.exe"
         ;;
     *)
