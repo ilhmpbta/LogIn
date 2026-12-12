@@ -81,6 +81,9 @@ cp -a \
     "$PAYLOAD_DIR"/
 
 mkdir -p "$PAYLOAD_DIR/bootstrap/cache" "$PAYLOAD_DIR/storage/logs" "$PAYLOAD_DIR/storage/framework/"{cache,views,sessions}
+
+# The frontend source is not needed at runtime; only built assets are.
+rm -rf "$PAYLOAD_DIR/resources/js"
 php -r 'file_exists("artisan") || exit(1);'
 
 echo "==> Downloading FrankenPHP ${FRANKENPHP_VERSION} (${TARGET})"
@@ -100,8 +103,15 @@ fi
 
 [[ -n "$BINARY_PATH" && -f "$BINARY_PATH" ]] || { echo "FrankenPHP binary not found in $PHP_ASSET" >&2; exit 1; }
 
+# macOS quarantines freshly downloaded binaries, which blocks execution until
+# the attribute is cleared; check the architecture explicitly so a mismatch
+# fails the build loudly instead of at runtime.
+if command -v xattr >/dev/null 2>&1; then
+    xattr -d com.apple.quarantine "$BINARY_PATH" >/dev/null 2>&1 || true
+fi
+
 echo "frankenphp: $BINARY_PATH"
-"$BINARY_PATH" version | head -n 2 || true
+"$BINARY_PATH" version || { echo "FrankenPHP binary did not run (wrong architecture for this host?)" >&2; exit 1; }
 install -m 0755 "$BINARY_PATH" "$PHP_DIR/$PHP_EXE"
 
 echo "==> Copying the environment template"

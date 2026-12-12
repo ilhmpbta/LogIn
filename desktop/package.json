@@ -3,6 +3,7 @@
     "version": "0.1.0",
     "private": true,
     "description": "LacakWaskitha desktop shell (Electron)",
+    "author": "LacakWaskitha",
     "type": "module",
     "main": "src/main.mjs",
     "scripts": {
