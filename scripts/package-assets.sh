@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Assembles the desktop bundle payload under desktop/resources:
+# Assembles the desktop bundle payload under desktop/resources.
+#
+# Note: this runs `composer install --no-dev` in the repository itself, so the
+# local vendor tree stays dev-free afterwards. Run `composer install` again if
+# you need the dev toolchain (pint/phpstan) back.
 #   desktop/resources/php/frankenphp(.exe)   bundled PHP runtime
 #   desktop/resources/app/                    Laravel payload (no-dev deps + built frontend)
 #   desktop/resources/env.template           copied from packaging/env.template
