@@ -77,3 +77,28 @@ export function bootstrapEnv(templatePath, targetPath, substitutions) {
 export function envForChildProcess(envPath) {
     return { ...process.env, ...readEnvFile(envPath) };
 }
+
+export function updateEnvValues(envPath, entries) {
+    const lines = fs.existsSync(envPath)
+        ? fs.readFileSync(envPath, 'utf8').split(/\r?\n/)
+        : [];
+
+    for (const [key, value] of Object.entries(entries)) {
+        const pattern = new RegExp(`^${key}=`);
+        const next = `${key}=${value}`;
+        const index = lines.findIndex((line) => pattern.test(line));
+
+        if (index >= 0) {
+            lines[index] = next;
+            continue;
+        }
+
+        lines.push(next);
+    }
+
+    const body = `${lines
+        .filter((line) => line !== '' || true)
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')}\n`;
+    fs.writeFileSync(envPath, body, { mode: 0o600 });
+}
