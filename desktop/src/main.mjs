@@ -195,13 +195,13 @@ async function run() {
         await migrateAndSeed();
         await optimize();
     } catch (error) {
-        app.whenReady().then(() => {
+        void app.whenReady().then(() => {
             const window = new BrowserWindow({
                 width: 720,
                 height: 420,
                 show: false,
             });
-            window.loadURL(
+            void window.loadURL(
                 `data:text/html,${encodeURIComponent(startupErrorPage(error.message))}`,
             );
             window.show();
@@ -209,7 +209,7 @@ async function run() {
         throw error;
     }
 
-    app.whenReady().then(async () => {
+    void app.whenReady().then(async () => {
         mainWindow = new BrowserWindow({
             width: 1360,
             height: 900,
@@ -243,7 +243,7 @@ async function run() {
             await waitForWeb(90000);
             await mainWindow.loadURL(`http://${WEB_HOST}:${WEB_PORT}/`);
         } catch (error) {
-            mainWindow.loadURL(
+            void mainWindow.loadURL(
                 `data:text/html,${encodeURIComponent(startupErrorPage(error.message))}`,
             );
         }
