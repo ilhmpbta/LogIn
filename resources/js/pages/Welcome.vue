@@ -120,7 +120,7 @@ defineProps<{
                         <ArrowRight class="h-4 w-4" />
                     </Link>
                     <a
-                        href="https://github.com/ilhmpbta/LogIn"
+                        href="https://github.com/ilhmpbta/LacakWaskitha"
                         target="_blank"
                         rel="noreferrer"
                         class="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-6 py-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"

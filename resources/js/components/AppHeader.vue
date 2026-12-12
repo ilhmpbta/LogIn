@@ -66,7 +66,7 @@ const mainNavItems: NavItem[] = [
 const rightNavItems: NavItem[] = [
     {
         title: 'Repository',
-        href: 'https://github.com/ilhmpbta/LogIn',
+        href: 'https://github.com/ilhmpbta/LacakWaskitha',
         icon: Folder,
     },
     {

@@ -201,7 +201,7 @@ function handleLogout() {
                             {{ authUser?.name || 'SOC Operator' }}
                         </div>
                         <div class="truncate text-[10px] text-muted-foreground">
-                            {{ authUser?.email || 'soc@login.test' }}
+                            {{ authUser?.email || 'soc@lacakwaskitha.test' }}
                         </div>
                     </div>
                 </button>
@@ -213,7 +213,7 @@ function handleLogout() {
                             {{ authUser?.name || 'SOC Operator' }}
                         </p>
                         <p class="text-xs leading-none text-muted-foreground">
-                            {{ authUser?.email || 'soc@login.test' }}
+                            {{ authUser?.email || 'soc@lacakwaskitha.test' }}
                         </p>
                     </div>
                 </DropdownMenuLabel>

@@ -19,7 +19,7 @@ class DatabaseSeeder extends Seeder
         $this->call(RuleSeeder::class);
 
         User::updateOrCreate(
-            ['email' => 'soc@login.test'],
+            ['email' => 'soc@lacakwaskitha.test'],
             [
                 'name' => 'LacakWaskitha - Kelompok 2',
                 'password' => Hash::make('password'),
