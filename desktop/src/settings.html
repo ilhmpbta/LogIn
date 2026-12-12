@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>LacakWaskitha — LLM settings</title>
+        <style>
+            body {
+                font-family: system-ui, sans-serif;
+                margin: 0;
+                padding: 20px;
+                background: #0b1220;
+                color: #e5eefb;
+            }
+            h1 {
+                font-size: 15px;
+                margin: 0 0 4px;
+            }
+            p {
+                font-size: 12px;
+                color: #93a4bd;
+                margin: 0 0 16px;
+            }
+            label {
+                display: block;
+                font-size: 12px;
+                margin: 12px 0 4px;
+            }
+            input {
+                width: 100%;
+                box-sizing: border-box;
+                padding: 8px;
+                border-radius: 6px;
+                border: 1px solid #24354f;
+                background: #101a2c;
+                color: #e5eefb;
+                font-size: 12px;
+            }
+            .actions {
+                margin-top: 18px;
+                display: flex;
+                gap: 8px;
+                justify-content: flex-end;
+            }
+            button {
+                padding: 7px 14px;
+                border-radius: 6px;
+                border: 1px solid #24354f;
+                background: #16233a;
+                color: #e5eefb;
+                font-size: 12px;
+                cursor: pointer;
+            }
+            button.primary {
+                background: #10b981;
+                border-color: #10b981;
+                color: #04150f;
+                font-weight: 600;
+            }
+            #status {
+                font-size: 12px;
+                margin-top: 10px;
+                min-height: 16px;
+                color: #fbbf24;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>LLM credentials</h1>
+        <p>
+            The agent needs a compatible LLM endpoint. These values are stored
+            in <code>.env</code> inside the LacakWaskitha data folder. Restart
+            the app after changing them.
+        </p>
+        <label for="url">OPENAI_URL</label>
+        <input id="url" placeholder="https://your-gateway/v1" />
+        <label for="key">OPENAI_API_KEY</label>
+        <input id="key" type="password" placeholder="sk-…" />
+        <label for="model">OPENAI_MODEL</label>
+        <input id="model" placeholder="model-name" />
+        <div class="actions">
+            <button id="cancel">Cancel</button>
+            <button id="save" class="primary">Save</button>
+        </div>
+        <div id="status"></div>
+        <script type="module" src="./settings-renderer.mjs"></script>
+    </body>
+</html>

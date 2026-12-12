@@ -1,0 +1,8 @@
+node_modules/
+dist/
+resources/*/
+resources/php
+resources/app
+!resources/.gitkeep
+resources/env.template
+

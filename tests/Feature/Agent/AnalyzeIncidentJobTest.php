@@ -12,6 +12,8 @@ use Prism\Prism\Enums\FinishReason;
 use Prism\Prism\Facades\Prism;
 use Prism\Prism\Testing\TextResponseFake;
 use Prism\Prism\Testing\TextStepFake;
+use Prism\Prism\Text\Request as TextRequest;
+use Prism\Prism\Tool;
 use Prism\Prism\ValueObjects\Meta;
 use Prism\Prism\ValueObjects\ToolCall;
 use Prism\Prism\ValueObjects\ToolResult;
@@ -81,6 +83,61 @@ class AnalyzeIncidentJobTest extends TestCase
             'status' => 'COMPLETED',
             'total_tokens' => 30,
         ]);
+    }
+
+    public function test_it_omits_the_firewall_tool_when_containment_is_disabled(): void
+    {
+        config()->set('prism.providers.openai.model', 'fake-model');
+        config()->set('services.agent.firewall_enabled', false);
+        Event::fake([AgentExecutionUpdated::class]);
+
+        $incident = $this->createIncident();
+        $prism = Prism::fake([
+            TextResponseFake::make()
+                ->withSteps(collect([
+                    TextStepFake::make()
+                        ->withText('Recommending containment instead of executing it.')
+                        ->withFinishReason(FinishReason::Stop),
+                ]))
+                ->withText('Recommend blocking 1.2.3.4 for one hour.')
+                ->withUsage(new Usage(20, 10))
+                ->withMeta(new Meta('fake-id', 'fake-model')),
+        ]);
+
+        (new AnalyzeIncidentJob($incident->incident_id))->handle();
+
+        $prism->assertRequest(function (array $requests): void {
+            /** @var TextRequest $request */
+            $request = $requests[0];
+            $toolNames = array_map(fn (Tool $tool): string => $tool->name(), $request->tools());
+
+            $this->assertNotContains('block_ip', $toolNames);
+            $this->assertContains('notify_oncall', $toolNames);
+            $this->assertStringContainsString('Firewall containment is disabled', $request->systemPrompts()[0]->content);
+        });
+
+        $this->assertSame('NEW', $incident->fresh()->status);
+    }
+
+    public function test_it_keeps_the_firewall_tool_enabled_by_default(): void
+    {
+        config()->set('prism.providers.openai.model', 'fake-model');
+        Event::fake([AgentExecutionUpdated::class]);
+
+        $incident = $this->createIncident();
+        $prism = Prism::fake([$this->fakeResponse()]);
+
+        (new AnalyzeIncidentJob($incident->incident_id))->handle();
+
+        $prism->assertRequest(function (array $requests): void {
+            /** @var TextRequest $request */
+            $request = $requests[0];
+            $toolNames = array_map(fn (Tool $tool): string => $tool->name(), $request->tools());
+
+            $this->assertContains('block_ip', $toolNames);
+        });
+
+        $this->assertSame('MITIGATED', $incident->fresh()->status);
     }
 
     private function fakeResponse(): TextResponseFake

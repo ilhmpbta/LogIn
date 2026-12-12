@@ -1,0 +1,111 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - v*
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (e.g. v0.1.0)
+        required: true
+        default: v0.1.0
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }} installers
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: mac-arm64
+            label: macOS
+          - os: windows-latest
+            target: windows-x86_64
+            label: Windows
+
+    env:
+      TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Ensure unzip (Windows only)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - name: Assemble the desktop payload
+        shell: bash
+        run: bash scripts/package-assets.sh --target ${{ matrix.target }}
+
+      - name: Install shell dependencies
+        shell: bash
+        run: npm ci
+        working-directory: desktop
+
+      - name: Build macOS installers (dmg + pkg, unsigned)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: npm run dist:mac
+        working-directory: desktop
+
+      - name: Build Windows installer (NSIS exe, unsigned)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: npm run dist:win
+        working-directory: desktop
+
+      - name: Calculate checksums
+        working-directory: desktop/dist
+        shell: bash
+        run: shasum -a 256 * | tee SHA256SUMS.txt
+
+      - name: Upload installers as run artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lacakwaskitha-${{ matrix.target }}
+          path: desktop/dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish to the GitHub release
+        if: env.TAG_NAME != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: desktop/dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$TAG_NAME" --draft --generate-notes \
+            --title "LacakWaskitha $TAG_NAME" || gh release view "$TAG_NAME" >/dev/null
+          gh release upload "$TAG_NAME" --clobber *

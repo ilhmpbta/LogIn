@@ -1,0 +1,94 @@
+# LacakWaskitha Desktop
+
+Electron shell that bundles the LacakWaskitha SOC app (Laravel 13 + Vue 3) with its
+own PHP runtime, so the app installs and runs on a user's machine with no PHP,
+Node, or web server installed by them.
+
+Desktop packaging is a second distribution channel; the server deployment under
+`docs/deployment.md` stays supported.
+
+## How it works
+
+```
+Electron shell (src/main.mjs)
+  ├─ first run: bootstrap .env from packaging/env.template into the data dir,
+  │             run migrate + seed (idempotent), artisan optimize
+  ├─ sidecars (src/sidecars.mjs, supervised with restart/backoff):
+  │    ├─ frankenphp php-server --root <app>/public --listen 127.0.0.1:8765
+  │    ├─ frankenphp php-cli artisan queue:work --queue=ingestion,correlation,agents
+  │    └─ frankenphp php-cli artisan reverb:start --host 127.0.0.1 --port 8080
+  └─ window: http://127.0.0.1:8765
+```
+
+- The PHP runtime and the app payload live in `desktop/resources/php` and
+  `desktop/resources/app`, assembled by `scripts/package-assets.sh` and shipped
+  as extra resources by electron-builder.
+- Data lives outside the install: `%APPDATA%\LacakWaskitha` (Windows) and
+  `~/Library/Application Support/LacakWaskitha` (macOS). Edit `.env` there to
+  change ports, database location, or LLM credentials, then restart the app.
+- Closing the window hides it and keeps monitoring in the tray; the tray exposes
+  Show, LLM settings, open logs/data folder, and Quit. On first run, and any time
+  `OPENAI_API_KEY` is empty, the LLM settings window opens before the main
+  window.
+- `src/preload.mjs` exposes sidecar status to the renderer on `window.lacakwaskitha`.
+- Sidecars bind to loopback only. There is no scheduler sidecar: the app
+  registers no scheduled commands (`routes/console.php` has none to schedule).
+- Reverb runs on `127.0.0.1:8080`; the frontend build bakes in the same values.
+
+## Building
+
+1. Bundle the payload for your platform (run on that platform or cross-compatible):
+
+    ```bash
+    scripts/package-assets.sh --target mac-arm64
+    scripts/package-assets.sh --target windows-x86_64
+    ```
+
+2. Install shell dependencies and build installers:
+
+    ```bash
+    cd desktop
+    npm install
+    npm run dist          # both dmg + pkg (macOS) / nsis (Windows)
+    ```
+
+    Windows WebView2: Electron bundles its own Chromium runtime, so the NSIS
+    installer has no WebView2 dependency.
+
+## Obtaining builds from CI
+
+`.github/workflows/release.yml` builds the installers on GitHub Actions. Two ways
+to get them:
+
+- **Workflow run artifacts (no tag needed):** run the `Release` workflow manually
+  (`gh workflow run Release --ref main -f tag=v0.1.0`) and download
+  `lacakwaskitha-mac-arm64` / `lacakwaskitha-windows-x86_64` from the run's
+  summary (kept 14 days).
+- **Draft GitHub Release:** the same run also attaches the installers plus
+  `SHA256SUMS.txt` to a draft release with the given tag; publish it when ready.
+
+Pushing a `v*` tag runs the same workflow automatically against that commit.
+
+## Installers
+
+| Platform | Artifact                                   | Signing                                                                                                |
+| -------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Windows  | `LacakWaskitha Setup <version>.exe` (NSIS) | unsigned — SmartScreen shows "unknown publisher" until reputation builds; use "More info → Run anyway" |
+| macOS    | `LacakWaskitha-<version>-arm64.dmg`        | unsigned — right-click → Open, or `xattr -dr com.apple.quarantine /Applications/LacakWaskitha.app`     |
+| macOS    | `LacakWaskitha-<version>-arm64.pkg`        | unsigned — install with `installer -pkg ... -target /`, expect the Gatekeeper prompt                   |
+
+Apple Silicon only in this milestone. Signing/notarization (Apple Developer ID)
+is deferred; see `lacakwaskitha-desktop-packaging.md` for the decision record.
+
+## V1 scope
+
+- Log ingestion, correlation, incident views, and the ReAct agent run locally.
+- LLM credentials come from `OPENAI_API_KEY` / `OPENAI_URL` / `OPENAI_MODEL` in
+  the data-dir `.env`; without them the agent's steps fail and incidents stay
+  `ANALYZING`.
+- Agent remediation is **recommendations-only**: the shipped `.env` sets
+  `APP_FIREWALL_ENABLED=false`, so the agent loop does not offer the `block_ip`
+  tool at all and instead states which IP should be blocked, for how long, and
+  why. The server deployment keeps containment enabled
+  (`APP_FIREWALL_ENABLED=true`, the default) and ships its firewall wrapper
+  separately.
